@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Basic page settings -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Desk</title>
+
+  <!-- Connect our CSS file (the styling) -->
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <!-- Top bar: brand on the left, pages on the right.
+       "active" marks the page you're on. -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Job Desk</a>
+      <nav class="nav">
+        <a href="/" class="active">Tracker</a>
+        <a href="/search">Job Search</a>
+        <a href="/dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Big headline -->
+  <section class="hero">
+    <p class="eyebrow">Tracker</p>
+    <h1>Your job search.<br>Simply organised.</h1>
+    <!-- app.js fills this in, e.g. "5 jobs · 3 applied · 1 interview" -->
+    <p class="lead" id="hero-summary">&nbsp;</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#job-form-card">Add a job</a>
+      <a class="btn-link" href="/search">Find new jobs ›</a>
+    </div>
+  </section>
+
+  <main>
+
+    <!-- ===== SECTION 1: The list of jobs + filter ===== -->
+    <section class="card">
+      <div class="list-header">
+        <h2>Applications <span id="job-count" class="count"></span></h2>
+
+        <!-- Filter pills. app.js reads data-status when one is clicked. -->
+        <div class="segmented" id="filter">
+          <button type="button" data-status="All" class="on">All</button>
+          <button type="button" data-status="Saved">Saved</button>
+          <button type="button" data-status="Applied">Applied</button>
+          <button type="button" data-status="Interview">Interview</button>
+          <button type="button" data-status="Offer">Offer</button>
+          <button type="button" data-status="Rejected">Rejected</button>
+        </div>
+      </div>
+
+      <!-- The table wrapper lets the table scroll sideways on small screens -->
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Company &amp; role</th>
+              <th>Applied</th>
+              <th>Status</th>
+              <th>Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <!-- JavaScript fills this tbody with one row per job -->
+          <tbody id="job-list"></tbody>
+        </table>
+      </div>
+
+      <!-- Shown when there are no jobs to display -->
+      <p id="empty-message" class="empty">No jobs yet. Add your first one below.</p>
+    </section>
+
+    <!-- ===== SECTION 2: The form for adding / editing a job ===== -->
+    <section class="card" id="job-form-card">
+      <!-- This heading changes to "Edit job" when editing (done in app.js) -->
+      <h2 id="form-title">Add a job</h2>
+
+      <form id="job-form">
+        <div class="form-grid">
+          <label>
+            Company
+            <input type="text" id="company" required placeholder="e.g. Maybank">
+          </label>
+
+          <label>
+            Role
+            <input type="text" id="role" required placeholder="e.g. Investment Analyst">
+          </label>
+
+          <label>
+            Job link
+            <input type="url" id="link" placeholder="https://…">
+          </label>
+
+          <label>
+            Date applied
+            <input type="date" id="date-applied">
+          </label>
+
+          <label>
+            Status
+            <select id="status">
+              <option value="Saved">Saved</option>
+              <option value="Applied">Applied</option>
+              <option value="Interview">Interview</option>
+              <option value="Offer">Offer</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </label>
+
+          <label class="full-width">
+            Notes
+            <textarea id="notes" rows="3" placeholder="Anything to remember…"></textarea>
+          </label>
+        </div>
+
+        <div class="form-buttons">
+          <button type="submit" id="submit-button" class="btn btn-primary">Add job</button>
+          <!-- Cancel is hidden until you start editing a job -->
+          <button type="button" id="cancel-button" class="btn-link" hidden>Cancel</button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <footer>Job Desk · Personal job tracker</footer>
+
+  <!-- Connect our JavaScript files (the logic). They go at the end so the
+       HTML above is already loaded when the scripts run. -->
+  <script src="/api.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

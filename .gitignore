@@ -1,1 +1,9 @@
 .DS_Store
+
+# Python
+.venv/
+__pycache__/
+
+# Your private data - never upload to GitHub
+data/
+*.db

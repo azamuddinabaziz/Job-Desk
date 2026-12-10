@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard · Job Desk</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Job Desk</a>
+      <nav class="nav">
+        <a href="/">Tracker</a>
+        <a href="/search">Job Search</a>
+        <a href="/dashboard" class="active">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow">Dashboard</p>
+    <h1>Your progress.<br>At a glance.</h1>
+  </section>
+
+  <main>
+    <!-- Shown only if the server can't be reached -->
+    <p id="error-message" class="error-banner" hidden></p>
+
+    <!-- ===== Headline numbers ===== -->
+    <section class="stat-row">
+      <div class="stat card">
+        <div class="stat-label">Total jobs</div>
+        <div class="stat-value" id="stat-total">–</div>
+        <div class="stat-note">Including saved ones</div>
+      </div>
+      <div class="stat card">
+        <div class="stat-label">Applications sent</div>
+        <div class="stat-value" id="stat-sent">–</div>
+        <div class="stat-note">Everything not "Saved"</div>
+      </div>
+      <div class="stat card">
+        <div class="stat-label">Interview rate</div>
+        <div class="stat-value" id="stat-rate">–</div>
+        <div class="stat-note">Sent jobs now at Interview or Offer</div>
+      </div>
+      <div class="stat card">
+        <div class="stat-label">Offers</div>
+        <div class="stat-value" id="stat-offers">–</div>
+        <div class="stat-note">&nbsp;</div>
+      </div>
+    </section>
+
+    <!-- ===== Charts ===== -->
+    <section class="chart-row">
+      <div class="card">
+        <h2>Jobs by status</h2>
+        <!-- dashboard.js draws one bar per status in here -->
+        <div id="status-chart" class="hbar-chart"></div>
+      </div>
+
+      <div class="card">
+        <h2>Applications per week, last 8 weeks</h2>
+        <div id="week-chart" class="vbar-chart"></div>
+        <!-- The same numbers as a table, for anyone who prefers text -->
+        <details class="table-view">
+          <summary>Show as table</summary>
+          <table>
+            <thead><tr><th>Week starting</th><th>Applications</th></tr></thead>
+            <tbody id="week-table"></tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===== Follow-up list ===== -->
+    <section class="card">
+      <h2>Time to follow up</h2>
+      <p class="stat-note" id="follow-up-note"></p>
+      <ul id="follow-up-list" class="follow-up-list"></ul>
+    </section>
+  </main>
+
+  <footer>Job Desk · Personal job tracker</footer>
+
+  <!-- One floating tooltip, reused by every bar -->
+  <div id="tooltip" class="tooltip" hidden></div>
+
+  <script src="/api.js"></script>
+  <script src="/dashboard.js"></script>
+</body>
+</html>

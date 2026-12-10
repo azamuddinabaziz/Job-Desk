@@ -1,0 +1,822 @@
+/* =========================================================
+   Job Desk styles: dark, minimalist design (Option C)
+
+   Tip: every color lives in :root below. Change a value there
+   and the whole app follows.
+   ========================================================= */
+
+:root {
+  --bg: #000000;          /* page background */
+  --panel: #1c1c1e;       /* cards ("panels") */
+  --raised: #2c2c2e;      /* inputs, buttons, things on top of panels */
+  --raised-hover: #3a3a3c;
+  --line: #2c2c2e;        /* thin dividing lines */
+  --text: #f5f5f7;        /* main text */
+  --soft: #a1a1a6;        /* secondary text */
+  --muted: #86868b;       /* labels, hints */
+  --accent: #2997ff;      /* links, focus rings, chart bars */
+  --danger: #ff6961;
+
+  --radius-panel: 18px;
+  --radius-input: 12px;
+  --pill: 980px;          /* "fully rounded" */
+  --page-width: 980px;
+}
+
+/* ---------- Base ---------- */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
+  line-height: 1.47;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark; /* dark scrollbars, date pickers, etc. */
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+h2 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 20px;
+}
+
+/* ---------- Top navigation bar ---------- */
+/* "sticky" keeps it at the top while you scroll; the blur makes
+   the content scrolling underneath look frosted. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.topbar-inner {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  height: 52px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: 28px;
+  font-size: 13px;
+}
+
+.nav a {
+  color: var(--soft);
+}
+
+.nav a:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.nav a.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------- Page hero (big headline at the top) ---------- */
+.hero {
+  text-align: center;
+  padding: 88px 22px 56px;
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+
+.hero h1 {
+  font-size: 56px;
+  line-height: 1.07;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+  margin: 0;
+  /* white fading to gray, painted through the text */
+  background: linear-gradient(180deg, #ffffff 0%, #a1a1a6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lead {
+  font-size: 21px;
+  color: var(--muted);
+  margin: 18px 0 0;
+}
+
+.hero-actions {
+  margin-top: 28px;
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ---------- Layout ---------- */
+main {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 0 22px 64px;
+}
+
+/* A "card" is a graphite panel with rounded corners */
+.card {
+  background: var(--panel);
+  border-radius: var(--radius-panel);
+  padding: 32px;
+  margin-bottom: 20px;
+}
+
+.list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.list-header h2 {
+  margin: 0;
+}
+
+.count {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 17px;
+}
+
+footer {
+  text-align: center;
+  color: #6e6e73;
+  font-size: 12px;
+  padding: 8px 0 48px;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-block;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--raised-hover);
+  text-decoration: none;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Main action: white pill, black text */
+.btn-primary {
+  background: var(--text);
+  color: #000;
+}
+
+.btn-primary:hover {
+  background: #ffffff;
+}
+
+.btn-small {
+  font-size: 13px;
+  padding: 6px 14px;
+}
+
+.btn-danger {
+  color: var(--danger);
+}
+
+/* Text-only button that looks like a link, e.g. "Find new jobs ›" */
+.btn-link {
+  font: inherit;
+  font-size: 15px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* ---------- Segmented control (filter pills) ---------- */
+.segmented {
+  background: var(--raised);
+  border-radius: var(--pill);
+  padding: 3px;
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.segmented button {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button.on {
+  background: #636366;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ---------- Forms ---------- */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: 17px;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid transparent;
+  border-radius: var(--radius-input);
+  padding: 12px 14px;
+  outline: none;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #6e6e73;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+}
+
+.form-buttons {
+  margin-top: 24px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+/* Smaller inputs in toolbars */
+.toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.toolbar input,
+.toolbar select {
+  font-size: 14px;
+  padding: 7px 12px;
+  border-radius: var(--pill);
+}
+
+/* <details> sections that open and close */
+summary {
+  cursor: pointer;
+}
+
+.summary-heading {
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--text);
+  list-style-position: outside;
+}
+
+.add-company {
+  margin-top: 20px;
+}
+
+.add-company summary {
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.add-company form {
+  margin-top: 16px;
+}
+
+/* ---------- Tables ---------- */
+.table-wrapper {
+  overflow-x: auto; /* scroll sideways on narrow screens */
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 16px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 0;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  padding-top: 8px;
+}
+
+td {
+  font-size: 14px;
+  color: var(--soft);
+}
+
+/* Company name + role stacked in one cell */
+.cell-company {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+a.cell-company:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.cell-role {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+.notes {
+  max-width: 240px;
+  white-space: pre-wrap; /* keep line breaks the user typed */
+}
+
+.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.actions .btn + .btn,
+.actions a.btn {
+  margin-left: 6px;
+}
+
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 32px 0 8px;
+  margin: 0;
+}
+
+/* ---------- Status badges ---------- */
+/* app.js adds e.g. class="badge badge-Applied" */
+.badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--pill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-Saved     { background: #2c2c2e; color: #a1a1a6; }
+.badge-Applied   { background: #0a2a4a; color: #64b5ff; }
+.badge-Interview { background: #3a2a0a; color: #ffc65c; }
+.badge-Offer     { background: #0d3318; color: #5ed47f; }
+.badge-Rejected  { background: #3a1212; color: #ff7b72; }
+.badge-system    { background: #2c2c2e; color: #a1a1a6; font-weight: 500; }
+
+/* =========================================================
+   Dashboard
+   ========================================================= */
+
+.error-banner {
+  background: #3a1212;
+  color: #ff7b72;
+  padding: 14px 18px;
+  border-radius: var(--radius-input);
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.stat-row .card {
+  margin-bottom: 0;
+  padding: 28px 24px;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.stat-value {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 6px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.chart-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.chart-row .card {
+  margin-bottom: 0;
+}
+
+.chart-row h2 {
+  font-size: 21px;
+}
+
+/* Horizontal bars: jobs by status */
+.hbar-row {
+  display: grid;
+  grid-template-columns: 90px 1fr 32px; /* label | bar | number */
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hbar-row .badge {
+  justify-self: start;
+}
+
+.hbar-track {
+  height: 12px;
+  background: var(--raised); /* empty lane so zero bars still show */
+  border-radius: 0 4px 4px 0;
+}
+
+.hbar-track:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hbar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0; /* rounded at the data end only */
+}
+
+.hbar-value {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vertical bars: applications per week */
+.vbar-chart {
+  display: flex;
+  height: 200px;
+  padding-top: 8px;
+}
+
+.vbar-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Full-height hover area, bigger than the bar itself */
+.vbar-area {
+  flex: 1;
+  display: flex;
+  align-items: flex-end; /* bars grow up from the baseline */
+  padding: 0 4px;
+  border-bottom: 1px solid #3a3a3c; /* joins into one baseline */
+  border-radius: 6px 6px 0 0;
+}
+
+.vbar-area:hover,
+.vbar-area:focus {
+  background: rgba(255, 255, 255, 0.04);
+  outline: none;
+}
+
+.vbar {
+  width: 100%;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+
+.vbar-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  padding-top: 8px;
+  white-space: nowrap;
+}
+
+.table-view {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.table-view table {
+  margin-top: 8px;
+}
+
+.table-view td,
+.table-view th {
+  padding: 8px 12px;
+}
+
+/* Tooltip */
+.tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%); /* centered above the point */
+  background: var(--text);
+  color: #000;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 30;
+}
+
+/* Follow-up list */
+.follow-up-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+
+.follow-up-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.follow-up-list li:last-child {
+  border-bottom: 0;
+}
+
+.follow-up-list strong {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.follow-up-list .wait {
+  margin-left: auto;
+  color: #ffc65c;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   Job Search
+   ========================================================= */
+
+.progress {
+  background: #0a2a4a;
+  color: #64b5ff;
+  padding: 12px 16px;
+  border-radius: var(--radius-input);
+  font-size: 14px;
+}
+
+.row-error {
+  color: var(--danger);
+  font-size: 12px;
+  max-width: 320px;
+  margin-top: 4px;
+}
+
+.found-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.found-item {
+  display: grid;
+  grid-template-columns: 48px 1fr auto; /* score | details | buttons */
+  gap: 16px;
+  align-items: start;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.found-item:last-child {
+  border-bottom: 0;
+}
+
+/* Score circle: brighter = better match */
+.score {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-high { background: var(--accent); color: #fff; }
+.score-mid  { background: #0a2a4a; color: #64b5ff; }
+.score-low  { background: var(--raised); color: var(--muted); }
+
+.found-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+a.found-title:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.found-meta {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.found-why {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.found-why summary {
+  color: var(--accent);
+}
+
+.found-why ul {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.found-description {
+  white-space: pre-wrap;
+  margin: 8px 0 0;
+}
+
+.found-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.btn-save {
+  background: var(--text);
+  color: #000;
+}
+
+.btn-save:hover {
+  background: #fff;
+}
+
+.manual-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+/* =========================================================
+   Smaller screens
+   ========================================================= */
+
+@media (max-width: 800px) {
+  .stat-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .chart-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .nav {
+    gap: 16px;
+  }
+  .hero {
+    padding: 56px 22px 40px;
+  }
+  .hero h1 {
+    font-size: 38px;
+  }
+  .lead {
+    font-size: 17px;
+  }
+  .card {
+    padding: 22px;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .found-item {
+    grid-template-columns: 48px 1fr;
+  }
+  .found-actions {
+    grid-column: 2;
+    flex-direction: row;
+  }
+}
