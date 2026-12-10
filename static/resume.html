@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume · Job Desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <!-- App icon and "install as app" details -->
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="theme-color" content="#000000">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Job Desk</a>
+      <nav class="nav">
+        <a href="/">Tracker</a>
+        <a href="/search">Job Search</a>
+        <a href="/resume" class="active">Resume</a>
+        <a href="/dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow">Resume</p>
+    <h1>Tailored to every job.<br>Never invented.</h1>
+    <p class="lead">Your master profile is the only source. Every line is fact-checked.</p>
+    <div class="hero-actions">
+      <a class="btn" href="/profile">Edit master profile</a>
+    </div>
+  </section>
+
+  <main>
+    <!-- Shown if the profile is still empty -->
+    <p class="error-banner" id="profile-warning" hidden>
+      Your master profile is empty. <a href="/profile">Fill it in first ›</a>
+    </p>
+
+    <!-- ===== Step 1 ===== -->
+    <section class="card step">
+      <div class="step-number">1</div>
+      <h2>Choose the job</h2>
+      <label>Job from your tracker
+        <select id="job-select"></select>
+      </label>
+      <p class="manual-note" id="job-description-note"></p>
+
+      <!-- Only when "paste a job description" is chosen -->
+      <div id="paste-fields" class="form-grid" hidden>
+        <label>Company <input type="text" id="paste-company"></label>
+        <label>Role <input type="text" id="paste-role"></label>
+        <label class="full-width">Job description
+          <textarea id="paste-description" rows="8" placeholder="Paste the full job ad here…"></textarea></label>
+      </div>
+
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="make-prompt">Create prompt</button>
+      </div>
+    </section>
+
+    <!-- ===== Step 2 ===== -->
+    <section class="card step" id="step-prompt" hidden>
+      <div class="step-number">2</div>
+      <h2>Copy this prompt into Claude</h2>
+      <p class="manual-note">
+        Free: use your normal Claude chat. Start a new chat, paste the whole prompt, and send it.
+      </p>
+      <textarea id="prompt" rows="10" readonly></textarea>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="copy-prompt">Copy prompt</button>
+        <a class="btn-link" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Open Claude ›</a>
+        <span class="saved-note" id="copied-note" hidden>Copied</span>
+      </div>
+    </section>
+
+    <!-- ===== Step 3 ===== -->
+    <section class="card step" id="step-reply" hidden>
+      <div class="step-number">3</div>
+      <h2>Paste Claude's reply</h2>
+      <textarea id="reply" rows="8" placeholder="Paste the whole reply here, including the { … } part"></textarea>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="check-reply">Fact-check reply</button>
+      </div>
+    </section>
+
+    <!-- ===== Step 4 ===== -->
+    <section class="card step" id="step-review" hidden>
+      <div class="step-number">4</div>
+      <h2>Review</h2>
+      <p class="lead-small" id="check-summary"></p>
+      <p class="manual-note">
+        Ticked lines go on your resume. Blocked lines can't be used. Lines marked
+        "Check" start unticked: tick one only if it's completely true.
+      </p>
+
+      <div id="review-lines"></div>
+
+      <div class="gap-grid">
+        <div>
+          <h3>What this job asks for that your profile doesn't show</h3>
+          <ul id="gaps" class="plain-list"></ul>
+        </div>
+        <div>
+          <h3>Where you match</h3>
+          <ul id="matches" class="plain-list"></ul>
+        </div>
+      </div>
+
+      <label>Name this resume
+        <input type="text" id="resume-title"></label>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="save-resume">Save and preview</button>
+      </div>
+    </section>
+
+    <!-- ===== Saved resumes ===== -->
+    <section class="card">
+      <h2>Saved resumes</h2>
+      <ul id="saved-resumes" class="follow-up-list"></ul>
+    </section>
+  </main>
+
+  <footer>Job Desk · Personal job tracker</footer>
+
+  <script src="/api.js"></script>
+  <script src="/resume.js"></script>
+</body>
+</html>

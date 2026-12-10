@@ -38,6 +38,17 @@ def connect():
         conn.close()  # always close, even if something went wrong
 
 
+def add_column_if_missing(conn, table, column, definition):
+    """Add a column to an existing table, unless it's already there.
+
+    This is a tiny "migration": a way to upgrade a database that was
+    created by an older version of the app without losing its data.
+    """
+    existing = [row["name"] for row in conn.execute("PRAGMA table_info(%s)" % table)]
+    if column not in existing:
+        conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, definition))
+
+
 def init_db():
     """Create the jobs table the first time the app runs.
 
@@ -57,6 +68,40 @@ def init_db():
                 notes        TEXT NOT NULL DEFAULT '',
                 created_at   TEXT NOT NULL,
                 updated_at   TEXT NOT NULL
+            )
+            """
+        )
+        # Added later: our own copy of the job description.
+        # Older databases don't have this column yet, so we add it if missing.
+        add_column_if_missing(conn, "jobs", "description", "TEXT NOT NULL DEFAULT ''")
+
+        # Interviews for a job (deleted automatically with the job)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS interviews (
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id           INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+                starts_at        TEXT NOT NULL,          -- e.g. 2026-12-15T10:00
+                duration_minutes INTEGER NOT NULL DEFAULT 60,
+                kind             TEXT NOT NULL DEFAULT '',  -- e.g. Phone screen
+                location         TEXT NOT NULL DEFAULT '',  -- address or video link
+                interviewer      TEXT NOT NULL DEFAULT '',
+                notes            TEXT NOT NULL DEFAULT '',
+                created_at       TEXT NOT NULL
+            )
+            """
+        )
+
+        # Tailored resumes you created (kept so you know what you sent where)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS resumes (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id     INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+                title      TEXT NOT NULL,
+                content    TEXT NOT NULL,   -- JSON: the final resume
+                checks     TEXT NOT NULL,   -- JSON: fact-check results
+                created_at TEXT NOT NULL
             )
             """
         )
@@ -151,6 +196,7 @@ def row_to_job(row):
         "dateApplied": row["date_applied"],
         "status": row["status"],
         "notes": row["notes"],
+        "description": row["description"],
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -184,12 +230,13 @@ def create_job(job):
         cursor = conn.execute(
             """
             INSERT INTO jobs (company, role, link, date_applied, status, notes,
-                              created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                              description, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 job["company"], job["role"], job["link"], job["dateApplied"],
-                job["status"], job["notes"], timestamp, timestamp,
+                job["status"], job["notes"], job.get("description", ""),
+                timestamp, timestamp,
             ),
         )
         new_id = cursor.lastrowid
@@ -216,11 +263,148 @@ def update_job(job_id, job):
     return get_job(job_id)
 
 
+def update_job_description(job_id, description):
+    """Change only the saved job description."""
+    with connect() as conn:
+        cursor = conn.execute(
+            "UPDATE jobs SET description = ?, updated_at = ? WHERE id = ?",
+            (description, now(), job_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+    return get_job(job_id)
+
+
 def delete_job(job_id):
     """Delete a job. Returns True if something was deleted."""
     with connect() as conn:
         cursor = conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
         return cursor.rowcount > 0
+
+
+# ===========================================================================
+# Interviews
+# ===========================================================================
+
+def row_to_interview(row):
+    return {
+        "id": row["id"],
+        "jobId": row["job_id"],
+        "startsAt": row["starts_at"],
+        "durationMinutes": row["duration_minutes"],
+        "kind": row["kind"],
+        "location": row["location"],
+        "interviewer": row["interviewer"],
+        "notes": row["notes"],
+        # these two come from the jobs table (see INTERVIEW_QUERY)
+        "company": row["company"],
+        "role": row["role"],
+    }
+
+
+INTERVIEW_QUERY = """
+    SELECT i.*, j.company, j.role
+      FROM interviews i JOIN jobs j ON j.id = i.job_id
+"""
+
+
+def list_interviews(job_id=None, upcoming_only=False):
+    """Interviews, soonest first. Filter by job and/or only future ones."""
+    sql, params = INTERVIEW_QUERY + " WHERE 1 = 1", []
+    if job_id is not None:
+        sql += " AND i.job_id = ?"
+        params.append(job_id)
+    if upcoming_only:
+        # starts_at is text like 2026-12-15T10:00, so text comparison works
+        sql += " AND i.starts_at >= ?"
+        params.append(datetime.now().strftime("%Y-%m-%dT%H:%M"))
+    sql += " ORDER BY i.starts_at"
+    with connect() as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return [row_to_interview(row) for row in rows]
+
+
+def get_interview(interview_id):
+    with connect() as conn:
+        row = conn.execute(INTERVIEW_QUERY + " WHERE i.id = ?", (interview_id,)).fetchone()
+    return row_to_interview(row) if row else None
+
+
+def create_interview(interview):
+    """Save an interview. Also moves the job to "Interview" status if it
+    was still Saved or Applied, since you clearly got an interview!"""
+    with connect() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO interviews (job_id, starts_at, duration_minutes, kind,
+                                    location, interviewer, notes, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (interview["jobId"], interview["startsAt"], interview["durationMinutes"],
+             interview["kind"], interview["location"], interview["interviewer"],
+             interview["notes"], now()),
+        )
+        new_id = cursor.lastrowid
+        conn.execute(
+            "UPDATE jobs SET status = 'Interview', updated_at = ? "
+            "WHERE id = ? AND status IN ('Saved', 'Applied')",
+            (now(), interview["jobId"]),
+        )
+    return get_interview(new_id)
+
+
+def delete_interview(interview_id):
+    with connect() as conn:
+        return conn.execute("DELETE FROM interviews WHERE id = ?",
+                            (interview_id,)).rowcount > 0
+
+
+# ===========================================================================
+# Tailored resumes
+# ===========================================================================
+
+def row_to_resume(row, full=True):
+    resume = {
+        "id": row["id"],
+        "jobId": row["job_id"],
+        "title": row["title"],
+        "createdAt": row["created_at"],
+    }
+    if full:
+        resume["content"] = json.loads(row["content"])
+        resume["checks"] = json.loads(row["checks"])
+    return resume
+
+
+def list_resumes(job_id=None):
+    sql, params = "SELECT * FROM resumes", ()
+    if job_id is not None:
+        sql, params = sql + " WHERE job_id = ?", (job_id,)
+    with connect() as conn:
+        rows = conn.execute(sql + " ORDER BY id DESC", params).fetchall()
+    return [row_to_resume(row, full=False) for row in rows]
+
+
+def get_resume(resume_id):
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM resumes WHERE id = ?", (resume_id,)).fetchone()
+    return row_to_resume(row) if row else None
+
+
+def create_resume(job_id, title, content, checks):
+    with connect() as conn:
+        cursor = conn.execute(
+            "INSERT INTO resumes (job_id, title, content, checks, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (job_id, title, json.dumps(content), json.dumps(checks), now()),
+        )
+        new_id = cursor.lastrowid
+    return get_resume(new_id)
+
+
+def delete_resume(resume_id):
+    with connect() as conn:
+        return conn.execute("DELETE FROM resumes WHERE id = ?", (resume_id,)).rowcount > 0
 
 
 # ===========================================================================
@@ -409,3 +593,17 @@ def set_setting(key, value):
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (key, json.dumps(value)),
         )
+
+
+def get_found_job_origin(found_id):
+    """Where a found job came from: what we need to fetch its description."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT c.source, c.careers_url, f.url, f.external_id
+              FROM found_jobs f JOIN companies c ON c.id = f.company_id
+             WHERE f.id = ?
+            """,
+            (found_id,),
+        ).fetchone()
+    return dict(row) if row else None

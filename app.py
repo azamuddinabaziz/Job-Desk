@@ -11,13 +11,16 @@ How to run it (from the Job Desk folder, in the terminal):
 Then open http://localhost:8000 in your browser.
 """
 
-from datetime import date, timedelta
+import os
+from datetime import date, datetime, timedelta, timezone
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 
 import db
 import matching
+import skills
 import sources
+import tailor
 
 # static_url_path="" means static/style.css is served at /style.css
 app = Flask(__name__, static_folder="static", static_url_path="")
@@ -43,6 +46,22 @@ def dashboard_page():
 @app.route("/search")
 def search_page():
     return send_from_directory(app.static_folder, "search.html")
+
+
+@app.route("/resume")
+def resume_page():
+    return send_from_directory(app.static_folder, "resume.html")
+
+
+@app.route("/profile")
+def profile_page():
+    return send_from_directory(app.static_folder, "profile.html")
+
+
+@app.route("/resume/view/<int:resume_id>")
+def resume_view_page(resume_id):
+    # resume-view.js reads the id from the address bar
+    return send_from_directory(app.static_folder, "resume-view.html")
 
 
 # ---------------------------------------------------------------------------
@@ -111,6 +130,15 @@ def edit_job(job_id):
     if problem:
         return error(problem)
     updated = db.update_job(job_id, job)
+    if updated is None:
+        return error("Job not found.", 404)
+    return jsonify(updated)
+
+
+@app.put("/api/jobs/<int:job_id>/description")
+def edit_job_description(job_id):
+    data = request.get_json(silent=True) or {}
+    updated = db.update_job_description(job_id, str(data.get("description", "")).strip())
     if updated is None:
         return error("Job not found.", 404)
     return jsonify(updated)
@@ -322,7 +350,18 @@ def save_found_job(found_id):
     if found["state"] == "saved":
         return error("Already in your tracker.")
 
+    # Keep our own copy of the full description, in case the company
+    # removes the posting later. If that fails, use the short summary.
+    origin = db.get_found_job_origin(found_id)
+    try:
+        description = sources.fetch_description(
+            origin["source"], origin["careers_url"], origin["url"], origin["external_id"])
+    except sources.SourceError:
+        description = ""
+    description = description or found["description"]
+
     tracker_job = db.create_job({
+        "description": description,
         "company": found["company"],
         "role": found["title"],
         "link": found["url"] if found["url"].startswith(("http://", "https://")) else "",
@@ -347,11 +386,288 @@ def change_found_job(found_id, action):
 
 
 # ---------------------------------------------------------------------------
+# Interviews
+# ---------------------------------------------------------------------------
+
+def clean_interview(data):
+    """Check interview data from the browser. Returns (interview, error)."""
+    if not isinstance(data, dict):
+        return None, "Expected an interview."
+    try:
+        job_id = int(data.get("jobId"))
+    except (TypeError, ValueError):
+        return None, "Missing job."
+    if db.get_job(job_id) is None:
+        return None, "Job not found."
+
+    starts_at = str(data.get("startsAt", "")).strip()[:16]  # YYYY-MM-DDTHH:MM
+    try:
+        datetime.strptime(starts_at, "%Y-%m-%dT%H:%M")
+    except ValueError:
+        return None, "Please choose the interview date and time."
+
+    try:
+        duration = int(data.get("durationMinutes") or 60)
+    except ValueError:
+        duration = 60
+
+    return {
+        "jobId": job_id,
+        "startsAt": starts_at,
+        "durationMinutes": max(5, min(duration, 600)),
+        "kind": str(data.get("kind", "")).strip(),
+        "location": str(data.get("location", "")).strip(),
+        "interviewer": str(data.get("interviewer", "")).strip(),
+        "notes": str(data.get("notes", "")).strip(),
+    }, None
+
+
+@app.get("/api/interviews")
+def get_interviews():
+    job_id = request.args.get("jobId", type=int)
+    upcoming = request.args.get("upcoming") == "1"
+    return jsonify(db.list_interviews(job_id, upcoming))
+
+
+@app.post("/api/interviews")
+def add_interview():
+    interview, problem = clean_interview(request.get_json(silent=True))
+    if problem:
+        return error(problem)
+    return jsonify(db.create_interview(interview)), 201
+
+
+@app.delete("/api/interviews/<int:interview_id>")
+def remove_interview(interview_id):
+    if not db.delete_interview(interview_id):
+        return error("Interview not found.", 404)
+    return jsonify({"deleted": interview_id})
+
+
+def ics_text(value):
+    """Escape text for a calendar file (commas, semicolons, new lines)."""
+    return (value.replace("\\", "\\\\").replace(";", "\\;")
+            .replace(",", "\\,").replace("\n", "\\n"))
+
+
+@app.get("/api/interviews/<int:interview_id>.ics")
+def interview_calendar_file(interview_id):
+    """A calendar file (.ics). Opening it adds the interview to Apple
+    Calendar, Google Calendar or Outlook, with reminders 1 day and
+    1 hour before."""
+    interview = db.get_interview(interview_id)
+    if interview is None:
+        return error("Interview not found.", 404)
+
+    # The time you typed is your Mac's local time; calendars want UTC ("Z")
+    start = datetime.strptime(interview["startsAt"], "%Y-%m-%dT%H:%M").astimezone(timezone.utc)
+    end = start + timedelta(minutes=interview["durationMinutes"])
+    stamp = "%Y%m%dT%H%M%SZ"
+
+    details = []
+    if interview["kind"]:
+        details.append(interview["kind"])
+    if interview["interviewer"]:
+        details.append("Interviewer: " + interview["interviewer"])
+    if interview["notes"]:
+        details.append(interview["notes"])
+
+    title = "Interview: %s at %s" % (interview["role"], interview["company"])
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Job Desk//EN", "BEGIN:VEVENT",
+        "UID:jobdesk-interview-%d@localhost" % interview_id,
+        "DTSTAMP:" + datetime.now(timezone.utc).strftime(stamp),
+        "DTSTART:" + start.strftime(stamp),
+        "DTEND:" + end.strftime(stamp),
+        "SUMMARY:" + ics_text(title),
+        "LOCATION:" + ics_text(interview["location"]),
+        "DESCRIPTION:" + ics_text("\n".join(details)),
+        "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + ics_text(title),
+        "TRIGGER:-P1D", "END:VALARM",
+        "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + ics_text(title),
+        "TRIGGER:-PT1H", "END:VALARM",
+        "END:VEVENT", "END:VCALENDAR",
+    ]
+    return Response(
+        "\r\n".join(lines) + "\r\n",  # calendar files use Windows-style line ends
+        mimetype="text/calendar",
+        headers={"Content-Disposition": "attachment; filename=interview-%d.ics" % interview_id},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Master profile (the single source of truth for your resume)
+# ---------------------------------------------------------------------------
+
+def get_profile():
+    return {**tailor.EMPTY_PROFILE, **db.get_setting("profile", {})}
+
+
+def lines_list(value):
+    """Accept a list or newline-separated text; return clean non-empty lines."""
+    if isinstance(value, str):
+        value = value.split("\n")
+    if not isinstance(value, list):
+        return []
+    return [str(v).strip().lstrip("•-* ").strip() for v in value if str(v).strip()]
+
+
+@app.get("/api/profile")
+def read_profile():
+    return jsonify(get_profile())
+
+
+@app.put("/api/profile")
+def write_profile():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error("Expected a profile.")
+
+    def text(item, key):
+        return str(item.get(key, "")).strip()
+
+    profile = {key: text(data, key) for key in ("name", "location", "phone", "email",
+                                                 "linkedin", "summary")}
+    profile["roles"] = [
+        {**{k: text(r, k) for k in ("title", "company", "location", "start", "end")},
+         "bullets": lines_list(r.get("bullets"))}
+        for r in data.get("roles") or [] if isinstance(r, dict) and text(r, "title")
+    ]
+    profile["education"] = [
+        {**{k: text(e, k) for k in ("qualification", "school", "start", "end")},
+         "details": lines_list(e.get("details"))}
+        for e in data.get("education") or [] if isinstance(e, dict) and text(e, "qualification")
+    ]
+    profile["projects"] = [
+        {"name": text(p, "name"), "bullets": lines_list(p.get("bullets"))}
+        for p in data.get("projects") or [] if isinstance(p, dict) and text(p, "name")
+    ]
+    profile["skills"] = [
+        {"category": text(s, "category"), "items": text(s, "items")}
+        for s in data.get("skills") or [] if isinstance(s, dict) and text(s, "items")
+    ]
+    profile["extras"] = lines_list(data.get("extras"))
+
+    db.set_setting("profile", profile)
+    return jsonify(profile)
+
+
+def profile_as_text(profile):
+    return " ".join(text for _, text in tailor.profile_facts(profile))
+
+
+# ---------------------------------------------------------------------------
+# Resume tailor
+# ---------------------------------------------------------------------------
+
+def job_for_tailoring(data):
+    """The job details to tailor for: from the tracker, or typed in."""
+    job_id = data.get("jobId")
+    if job_id:
+        job = db.get_job(int(job_id))
+        if job is None:
+            return None, "Job not found."
+        return job, None
+    return {
+        "id": None,
+        "company": str(data.get("company", "")).strip(),
+        "role": str(data.get("role", "")).strip(),
+        "description": str(data.get("description", "")).strip(),
+    }, None
+
+
+@app.post("/api/tailor/prompt")
+def tailor_prompt():
+    data = request.get_json(silent=True) or {}
+    job, problem = job_for_tailoring(data)
+    if problem:
+        return error(problem)
+    profile = get_profile()
+    if not profile["roles"]:
+        return error("Fill in your master profile first (at least one role).")
+    if len(job["description"]) < 50:
+        return error("This job has no description yet. Paste the job description first.")
+    return jsonify({"prompt": tailor.build_prompt(
+        profile, job["company"], job["role"], job["description"])})
+
+
+@app.post("/api/tailor/check")
+def tailor_check():
+    data = request.get_json(silent=True) or {}
+    job, problem = job_for_tailoring(data)
+    if problem:
+        return error(problem)
+    try:
+        result = tailor.check_reply(get_profile(), job["description"], data.get("reply", ""))
+    except ValueError as e:
+        return error(str(e))
+    return jsonify(result)
+
+
+@app.get("/api/resumes")
+def get_resumes():
+    return jsonify(db.list_resumes(request.args.get("jobId", type=int)))
+
+
+@app.post("/api/resumes")
+def add_resume():
+    """Save a tailored resume from the lines you chose to keep."""
+    data = request.get_json(silent=True) or {}
+    lines = data.get("lines")
+    if not isinstance(lines, list) or not lines:
+        return error("Nothing to save. Check a reply first.")
+
+    job_id = data.get("jobId") or None
+    if job_id is not None and db.get_job(int(job_id)) is None:
+        return error("Job not found.")
+    title = str(data.get("title", "")).strip() or "Tailored resume"
+
+    content = tailor.build_resume(get_profile(), lines)
+    checks = {"lines": lines, "gaps": data.get("gaps", []), "matches": data.get("matches", [])}
+    return jsonify(db.create_resume(job_id, title, content, checks)), 201
+
+
+@app.get("/api/resumes/<int:resume_id>")
+def get_resume(resume_id):
+    resume = db.get_resume(resume_id)
+    if resume is None:
+        return error("Resume not found.", 404)
+    return jsonify(resume)
+
+
+@app.delete("/api/resumes/<int:resume_id>")
+def remove_resume(resume_id):
+    if not db.delete_resume(resume_id):
+        return error("Resume not found.", 404)
+    return jsonify({"deleted": resume_id})
+
+
+# ---------------------------------------------------------------------------
+# Skills in demand
+# ---------------------------------------------------------------------------
+
+@app.get("/api/skills-report")
+def get_skills_report():
+    """Which skills the jobs you care about mention, and which you have.
+
+    Uses: full descriptions of jobs in your tracker, plus the title and
+    summary of found jobs scoring 30+ (the ones relevant to you).
+    """
+    texts = [job["role"] + " " + job["description"] for job in db.list_jobs()]
+    texts += [job["title"] + " " + job["description"]
+              for job in db.list_found_jobs("all") if job["score"] >= 30]
+    report = skills.skills_report(texts, profile_as_text(get_profile()))
+    report["profileFilled"] = bool(get_profile()["roles"])
+    return jsonify(report)
+
+
+# ---------------------------------------------------------------------------
 # Start the server
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     db.init_db()
     # host="127.0.0.1" keeps the app private to your own computer.
-    # debug=True restarts the server automatically when you save a .py file.
-    app.run(host="127.0.0.1", port=8000, debug=True)
+    # Debug mode restarts the server when you save a .py file. The one-click
+    # start file turns it off (JOBDESK_DEBUG=0) because it runs in the background.
+    app.run(host="127.0.0.1", port=8000, debug=os.environ.get("JOBDESK_DEBUG", "1") == "1")

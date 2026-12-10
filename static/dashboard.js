@@ -178,6 +178,109 @@ function renderFollowUp(stats) {
 }
 
 
+// ---------- Upcoming interviews ----------
+
+function renderInterviews(interviews) {
+  const list = document.getElementById("interview-list");
+  const note = document.getElementById("interview-note");
+  list.innerHTML = "";
+
+  if (interviews.length === 0) {
+    note.textContent = "None scheduled. Add interviews from a job's Details on the Tracker.";
+    return;
+  }
+  note.textContent = "";
+
+  interviews.forEach(function (interview) {
+    const when = new Date(interview.startsAt);
+    const item = document.createElement("li");
+
+    const name = document.createElement("strong");
+    name.textContent = interview.company;
+    const detail = document.createElement("span");
+    detail.textContent = " · " + interview.role +
+      (interview.kind ? " · " + interview.kind : "");
+
+    // "in 3 days" / "today" / "tomorrow"
+    const days = Math.round((new Date(when.toDateString()) - new Date(new Date().toDateString())) / 864e5);
+    const relative = days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
+    const time = document.createElement("span");
+    time.className = "wait";
+    time.textContent = relative + ", " + when.toLocaleDateString("en-GB", {
+      weekday: "short", day: "numeric", month: "short",
+    }) + " " + when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+    const calendar = document.createElement("a");
+    calendar.className = "btn btn-small";
+    calendar.textContent = "Add to calendar";
+    calendar.href = "/api/interviews/" + interview.id + ".ics";
+
+    item.appendChild(name);
+    item.appendChild(detail);
+    item.appendChild(time);
+    item.appendChild(calendar);
+    list.appendChild(item);
+  });
+}
+
+
+// ---------- Skills in demand ----------
+
+function renderSkills(report) {
+  const chart = document.getElementById("skills-chart");
+  const note = document.getElementById("skills-note");
+  chart.innerHTML = "";
+
+  if (report.jobsAnalysed === 0 || report.skills.length === 0) {
+    note.textContent = "Not enough data yet. Save some jobs from Job Search (their full " +
+      "descriptions are used) and this fills in.";
+    return;
+  }
+
+  const gaps = report.skills.filter(function (s) { return !s.youHaveIt; }).slice(0, 3)
+    .map(function (s) { return s.skill; });
+  note.textContent = "Based on " + report.jobsAnalysed + " job descriptions relevant to you." +
+    (gaps.length ? " Most-requested skills not in your profile: " + gaps.join(", ") + "." : "") +
+    (report.profileFilled ? "" : " Fill in your master profile so Job Desk knows what you have.");
+
+  const top = report.skills.slice(0, 15);
+  const biggest = Math.max(1, ...top.map(function (s) { return s.jobs; }));
+
+  top.forEach(function (skill) {
+    const row = document.createElement("div");
+    row.className = "skill-row";
+
+    const name = document.createElement("span");
+    name.className = "skill-name";
+    name.textContent = skill.skill;
+
+    const track = document.createElement("div");
+    track.className = "hbar-track";
+    const bar = document.createElement("div");
+    bar.className = "hbar";
+    bar.style.width = (skill.jobs / biggest) * 100 + "%";
+    track.appendChild(bar);
+    attachTooltip(track, skill.skill + ": in " + skill.jobs + " of " +
+      report.jobsAnalysed + " jobs (" + skill.share + "%)");
+
+    const count = document.createElement("span");
+    count.className = "hbar-value";
+    count.textContent = skill.jobs;
+
+    // Text, not just color, says whether you have it
+    const have = document.createElement("span");
+    have.className = skill.youHaveIt ? "skill-have" : "skill-gap";
+    have.textContent = skill.youHaveIt ? "✓ You have it" : "Gap";
+
+    row.appendChild(name);
+    row.appendChild(track);
+    row.appendChild(count);
+    row.appendChild(have);
+    chart.appendChild(row);
+  });
+}
+
+
 // ---------- Start ----------
 
 async function start() {
@@ -187,6 +290,8 @@ async function start() {
     renderStatusChart(stats.byStatus);
     renderWeekChart(stats.weeks);
     renderFollowUp(stats);
+    renderInterviews(await api("GET", "/api/interviews?upcoming=1"));
+    renderSkills(await api("GET", "/api/skills-report"));
   } catch (error) {
     const banner = document.getElementById("error-message");
     banner.textContent = error.message;

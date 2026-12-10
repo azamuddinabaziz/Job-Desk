@@ -28,6 +28,12 @@
   box-sizing: border-box;
 }
 
+/* Make sure anything marked "hidden" stays hidden, even when another
+   rule below gives it a layout like display: grid */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -781,6 +787,450 @@ a.found-title:hover {
 }
 
 /* =========================================================
+   Shared small pieces
+   ========================================================= */
+
+h3 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.saved-note {
+  color: #5ed47f;
+  font-size: 14px;
+}
+
+.lead-small {
+  font-size: 17px;
+  color: var(--soft);
+  margin: 0 0 8px;
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.plain-list li {
+  margin-bottom: 6px;
+}
+
+.danger-link {
+  color: var(--danger);
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+/* =========================================================
+   Job details panel (Tracker)
+   ========================================================= */
+
+.dialog {
+  width: min(720px, calc(100% - 32px));
+  max-height: calc(100vh - 64px);
+  background: var(--panel);
+  color: var(--text);
+  border: 0;
+  border-radius: var(--radius-panel);
+  padding: 32px;
+}
+
+/* The dimmed page behind the panel */
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(6px);
+}
+
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.dialog-company {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.dialog-role {
+  color: var(--soft);
+}
+
+.dialog-section {
+  padding-top: 24px;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.dialog textarea {
+  width: 100%;
+  font-size: 14px;
+}
+
+.interview-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.interview-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.interview-list li.muted-item {
+  color: var(--muted);
+  border-bottom: 0;
+}
+
+.item-detail {
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 8px;
+}
+
+.interview-list div > .item-detail {
+  margin-left: 0;
+}
+
+.item-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.follow-up-list li .btn {
+  margin-left: 12px;
+}
+
+/* =========================================================
+   Skills in demand (Dashboard)
+   ========================================================= */
+
+.skills-chart {
+  margin-top: 16px;
+}
+
+.skill-row {
+  display: grid;
+  grid-template-columns: 220px 1fr 32px 110px; /* name | bar | count | have/gap */
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.skill-name {
+  color: var(--text);
+}
+
+.skill-have {
+  color: #5ed47f;
+  font-size: 13px;
+}
+
+.skill-gap {
+  color: #ffc65c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* =========================================================
+   Resume tailor
+   ========================================================= */
+
+.step {
+  position: relative;
+}
+
+.step-number {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--text);
+  color: #000;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.step select,
+.step textarea {
+  width: 100%;
+}
+
+.step textarea#prompt {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+#paste-fields {
+  margin-top: 16px;
+}
+
+.review-section {
+  margin: 24px 0 8px;
+  color: var(--soft);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* One tailored line: [checkbox] text + status */
+.review-line {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-input);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.review-line input {
+  margin-top: 4px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.review-text {
+  line-height: 1.45;
+}
+
+.review-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.review-status {
+  font-weight: 600;
+}
+
+.review-ok .review-status { color: #5ed47f; }
+.review-warning .review-status { color: #ffc65c; }
+.review-error .review-status { color: #ff7b72; }
+
+.review-warning { box-shadow: inset 3px 0 0 #ffc65c; }
+.review-error { box-shadow: inset 3px 0 0 #ff7b72; cursor: default; }
+.review-error .review-text { color: var(--muted); text-decoration: line-through; }
+
+.review-issue {
+  font-size: 13px;
+  color: var(--soft);
+  margin-top: 4px;
+}
+
+.gap-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 28px 0;
+}
+
+/* =========================================================
+   Master profile
+   ========================================================= */
+
+.block {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.block:first-child {
+  padding-top: 0;
+}
+
+.block textarea,
+.card > textarea {
+  width: 100%;
+}
+
+.block-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.block-row .grow {
+  flex: 1;
+}
+
+.block-row .danger-link {
+  margin: 0 0 12px;
+}
+
+.form-grid.tight {
+  gap: 12px;
+}
+
+.card > .btn-link {
+  margin-top: 16px;
+}
+
+/* Save button stays visible at the bottom while you scroll */
+.save-bar {
+  position: sticky;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(28, 28, 30, 0.85);
+  backdrop-filter: blur(12px);
+  border-radius: var(--pill);
+  width: fit-content;
+  margin: 0 auto;
+}
+
+/* =========================================================
+   Printable resume (white paper, even in the dark app)
+   ========================================================= */
+
+.paper-page {
+  background: #3a3a3c;
+}
+
+.paper-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 22px;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(20px);
+}
+
+.paper {
+  background: #fff;
+  color: #111;
+  width: min(210mm, calc(100% - 32px)); /* A4 width */
+  margin: 32px auto;
+  padding: 16mm 18mm;
+  font-family: Calibri, Carlito, "Helvetica Neue", Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.35;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+
+.paper h1 {
+  text-align: center;
+  font-size: 18pt;
+  margin: 0;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.paper-contact {
+  text-align: center;
+  margin: 4px 0 10px;
+  font-size: 9.5pt;
+}
+
+.paper-section h2 {
+  font-size: 11pt;
+  text-transform: uppercase;
+  border-bottom: 1px solid #111;
+  padding-bottom: 2px;
+  margin: 12px 0 6px;
+  letter-spacing: 0.02em;
+}
+
+.paper-section p {
+  margin: 0 0 4px;
+}
+
+.paper-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.paper-company {
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.paper-title {
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.paper-row.paper-title span:last-child,
+.paper-company span:last-child {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.paper ul {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+}
+
+.paper li {
+  margin-bottom: 2px;
+}
+
+.paper-small {
+  font-size: 10pt;
+}
+
+.paper-notes {
+  width: min(210mm, calc(100% - 32px));
+  margin: 0 auto 48px;
+  background: var(--panel);
+  border-radius: var(--radius-panel);
+  padding: 24px 28px;
+  color: var(--soft);
+}
+
+.paper-notes ul {
+  padding-left: 18px;
+}
+
+/* When printing: only the white paper, no app around it */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .paper-page {
+    background: #fff;
+  }
+  .paper {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}
+
+/* =========================================================
    Smaller screens
    ========================================================= */
 
@@ -818,5 +1268,14 @@ a.found-title:hover {
   .found-actions {
     grid-column: 2;
     flex-direction: row;
+  }
+  .skill-row {
+    grid-template-columns: 1fr 32px 90px;
+  }
+  .skill-row .hbar-track {
+    display: none;
+  }
+  .gap-grid {
+    grid-template-columns: 1fr;
   }
 }

@@ -340,6 +340,132 @@ def fetch_lever(careers_url):
 
 
 # ---------------------------------------------------------------------------
+# Full job descriptions
+# Companies delete postings (often right before your interview!), so when
+# you save a job we keep our own copy of its description as plain text.
+# ---------------------------------------------------------------------------
+
+class TextExtractor(HTMLParser):
+    """Turns HTML into readable plain text.
+
+    If `only_class` is given, only the text inside the first element with
+    that CSS class is kept (e.g. the job description box on a page).
+    """
+
+    BLOCK_TAGS = {"p", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6",
+                  "tr", "ul", "ol", "section", "article"}
+
+    def __init__(self, only_class=None):
+        super().__init__()  # convert_charrefs=True turns &amp; into & for us
+        self.only_class = only_class
+        self.inside = only_class is None  # collecting text right now?
+        self.done = False
+        self.depth = 0
+        self.skip = 0  # inside <script>/<style>
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.skip += 1
+            return
+        if not self.inside and not self.done:
+            classes = (dict(attrs).get("class") or "").split()
+            if self.only_class in classes:
+                self.inside, self.depth = True, 1
+            return
+        if self.inside and self.only_class:
+            self.depth += 1
+        if self.inside:
+            if tag == "li":
+                self.parts.append("\n• ")
+            elif tag in self.BLOCK_TAGS:
+                self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self.skip = max(0, self.skip - 1)
+            return
+        if self.inside and tag in self.BLOCK_TAGS | {"li"}:
+            self.parts.append("\n")
+        if self.inside and self.only_class:
+            self.depth -= 1
+            if self.depth == 0:
+                self.inside, self.done = False, True
+
+    def handle_data(self, data):
+        if self.inside and not self.skip:
+            self.parts.append(data)
+
+    def text(self):
+        raw = "".join(self.parts).replace("\xa0", " ")
+        lines = [re.sub(r"[ \t]+", " ", line).strip() for line in raw.split("\n")]
+        text = "\n".join(lines)
+        text = re.sub(r"\n• \n", "\n", text)   # empty bullets
+        text = re.sub(r"\n{3,}", "\n\n", text)  # at most one blank line
+        return text.strip()
+
+
+def html_to_text(html, only_class=None):
+    parser = TextExtractor(only_class)
+    parser.feed(html or "")
+    return parser.text()
+
+
+def describe_oracle(careers_url, job_url, external_id):
+    host, site = parse_oracle_url(careers_url)
+    finder = 'ById;Id="%s",siteNumber=%s' % (external_id, site)
+    url = ("https://%s/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
+           "?expand=all&onlyData=true&finder=%s" % (host, quote(finder, safe=";,=")))
+    items = fetch_json(url).get("items") or [{}]
+    job = items[0]
+    sections = []
+    for key, heading in [("ExternalDescriptionStr", ""),
+                         ("ExternalResponsibilitiesStr", "Responsibilities"),
+                         ("ExternalQualificationsStr", "Qualifications")]:
+        text = html_to_text(job.get(key))
+        if text:
+            sections.append((heading + "\n" if heading else "") + text)
+    return "\n\n".join(sections)
+
+
+def describe_successfactors(careers_url, job_url, external_id):
+    return html_to_text(fetch_text(job_url), only_class="jobdescription")
+
+
+def describe_greenhouse(careers_url, job_url, external_id):
+    token = urlparse(careers_url).path.strip("/").split("/")[0]
+    data = fetch_json("https://boards-api.greenhouse.io/v1/boards/%s/jobs/%s"
+                      % (token, external_id))
+    import html as html_module  # Greenhouse sends HTML with &lt; escapes
+    return html_to_text(html_module.unescape(data.get("content", "")))
+
+
+def describe_lever(careers_url, job_url, external_id):
+    slug = urlparse(careers_url).path.strip("/").split("/")[0]
+    data = fetch_json("https://api.lever.co/v0/postings/%s/%s" % (slug, external_id))
+    parts = [data.get("descriptionPlain", "")]
+    for section in data.get("lists", []):
+        parts.append(section.get("text", "") + "\n" + html_to_text(section.get("content", "")))
+    parts.append(data.get("additionalPlain", ""))
+    return "\n\n".join(p.strip() for p in parts if p and p.strip())
+
+
+DESCRIBERS = {
+    "oracle": describe_oracle,
+    "successfactors": describe_successfactors,
+    "greenhouse": describe_greenhouse,
+    "lever": describe_lever,
+}
+
+
+def fetch_description(source, careers_url, job_url, external_id):
+    """Full description of one job as plain text ('' if not available)."""
+    if source not in DESCRIBERS:
+        return ""
+    return DESCRIBERS[source](careers_url, job_url, external_id)
+
+
+# ---------------------------------------------------------------------------
 # One entry point for the rest of the app
 # ---------------------------------------------------------------------------
 

@@ -8,6 +8,11 @@
 
   <!-- Connect our CSS file (the styling) -->
   <link rel="stylesheet" href="/style.css">
+  <!-- App icon and "install as app" details -->
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="theme-color" content="#000000">
 </head>
 <body>
 
@@ -19,6 +24,7 @@
       <nav class="nav">
         <a href="/" class="active">Tracker</a>
         <a href="/search">Job Search</a>
+        <a href="/resume">Resume</a>
         <a href="/dashboard">Dashboard</a>
       </nav>
     </div>
@@ -131,9 +137,65 @@
 
   <footer>Job Desk · Personal job tracker</footer>
 
+  <!-- ===== Job details panel (opens over the page) =====
+       <dialog> is a built-in pop-up window. job-details.js fills it in. -->
+  <dialog id="job-dialog" class="dialog">
+    <div class="dialog-head">
+      <div>
+        <div class="dialog-company" id="dialog-company"></div>
+        <div class="dialog-role" id="dialog-role"></div>
+      </div>
+      <button type="button" class="btn btn-small" id="dialog-close">Close</button>
+    </div>
+
+    <section class="dialog-section">
+      <h3>Job description</h3>
+      <p class="manual-note">Your own copy, so you still have it if the company takes the posting down.</p>
+      <textarea id="dialog-description" rows="10" placeholder="Paste the job description here…"></textarea>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-small" id="dialog-save-description">Save description</button>
+        <span class="saved-note" id="dialog-description-saved" hidden>Saved</span>
+      </div>
+    </section>
+
+    <section class="dialog-section">
+      <h3>Interviews</h3>
+      <ul class="interview-list" id="dialog-interviews"></ul>
+      <details class="add-company">
+        <summary>+ Add an interview</summary>
+        <form id="interview-form">
+          <div class="form-grid">
+            <label>Date and time
+              <input type="datetime-local" id="interview-start" required></label>
+            <label>Length (minutes)
+              <input type="number" id="interview-duration" value="60" min="5" max="600"></label>
+            <label>Type
+              <input type="text" id="interview-kind" placeholder="e.g. Phone screen, 1st interview"></label>
+            <label>Interviewer
+              <input type="text" id="interview-interviewer" placeholder="Name and title"></label>
+            <label class="full-width">Location or video link
+              <input type="text" id="interview-location" placeholder="Address, or Teams/Zoom link"></label>
+            <label class="full-width">Notes
+              <textarea id="interview-notes" rows="2" placeholder="What to bring, what to prepare…"></textarea></label>
+          </div>
+          <div class="form-buttons">
+            <button type="submit" class="btn btn-primary btn-small">Add interview</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <section class="dialog-section">
+      <h3>Resumes for this job</h3>
+      <ul class="interview-list" id="dialog-resumes"></ul>
+      <a class="btn-link" id="dialog-tailor-link" href="/resume">Tailor a resume for this job ›</a>
+    </section>
+  </dialog>
+
   <!-- Connect our JavaScript files (the logic). They go at the end so the
        HTML above is already loaded when the scripts run. -->
   <script src="/api.js"></script>
   <script src="/app.js"></script>
+  <script src="/job-details.js"></script>
 </body>
 </html>

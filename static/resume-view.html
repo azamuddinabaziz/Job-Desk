@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume · Job Desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <!-- App icon and "install as app" details -->
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="theme-color" content="#000000">
+</head>
+<body class="paper-page">
+
+  <!-- Toolbar: hidden when printing -->
+  <div class="paper-toolbar no-print">
+    <a class="btn btn-small" href="/resume">‹ Back</a>
+    <div class="toolbar">
+      <button type="button" class="btn btn-small" id="copy-text">Copy as text</button>
+      <button type="button" class="btn btn-small btn-primary" id="print">Print / Save as PDF</button>
+      <span class="saved-note" id="copied-note" hidden>Copied</span>
+    </div>
+  </div>
+
+  <!-- The resume itself: resume-view.js fills it in -->
+  <article class="paper" id="paper"></article>
+
+  <!-- Notes for you, not part of the resume -->
+  <section class="paper-notes no-print" id="notes"></section>
+
+  <script src="/api.js"></script>
+  <script src="/resume-view.js"></script>
+</body>
+</html>

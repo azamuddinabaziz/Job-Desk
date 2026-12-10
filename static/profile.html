@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Master profile · Job Desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <!-- App icon and "install as app" details -->
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="theme-color" content="#000000">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Job Desk</a>
+      <nav class="nav">
+        <a href="/">Tracker</a>
+        <a href="/search">Job Search</a>
+        <a href="/resume" class="active">Resume</a>
+        <a href="/dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow">Master profile</p>
+    <h1>Everything true.<br>In one place.</h1>
+    <p class="lead">The only source your tailored resumes can use.</p>
+  </section>
+
+  <main>
+    <form id="profile-form">
+      <section class="card">
+        <h2>Contact</h2>
+        <div class="form-grid">
+          <label>Full name <input type="text" id="p-name"></label>
+          <label>Location <input type="text" id="p-location"></label>
+          <label>Phone <input type="text" id="p-phone"></label>
+          <label>Email <input type="email" id="p-email"></label>
+          <label class="full-width">LinkedIn <input type="text" id="p-linkedin"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Summary</h2>
+        <p class="manual-note">Your general summary. Tailored resumes rewrite it for each job, using only true facts.</p>
+        <textarea id="p-summary" rows="5"></textarea>
+      </section>
+
+      <!-- Each list below is filled in by profile.js from a <template> -->
+      <section class="card">
+        <h2>Experience</h2>
+        <p class="manual-note">Put every achievement here, even ones that don't fit on one page. One per line.</p>
+        <div id="roles"></div>
+        <button type="button" class="btn-link" data-add="roles">+ Add a role</button>
+      </section>
+
+      <section class="card">
+        <h2>Education</h2>
+        <div id="education"></div>
+        <button type="button" class="btn-link" data-add="education">+ Add education</button>
+      </section>
+
+      <section class="card">
+        <h2>Projects</h2>
+        <div id="projects"></div>
+        <button type="button" class="btn-link" data-add="projects">+ Add a project</button>
+      </section>
+
+      <section class="card">
+        <h2>Skills</h2>
+        <p class="manual-note">One group per row, items separated by commas.</p>
+        <div id="skills"></div>
+        <button type="button" class="btn-link" data-add="skills">+ Add a skill group</button>
+      </section>
+
+      <section class="card">
+        <h2>Other true facts</h2>
+        <p class="manual-note">
+          Certifications, exams passed, awards, volunteering, things you can do that
+          aren't on your resume. One per line. The tailor may use these too.
+        </p>
+        <textarea id="p-extras" rows="5"></textarea>
+      </section>
+
+      <div class="save-bar">
+        <button type="submit" class="btn btn-primary">Save profile</button>
+        <span class="saved-note" id="saved-note" hidden>Saved</span>
+      </div>
+    </form>
+  </main>
+
+  <footer>Job Desk · Personal job tracker</footer>
+
+  <!-- Templates: blueprints for one block, copied by profile.js -->
+  <template id="tpl-roles">
+    <div class="block">
+      <div class="form-grid">
+        <label>Job title <input type="text" data-field="title"></label>
+        <label>Company <input type="text" data-field="company"></label>
+        <label>Location <input type="text" data-field="location"></label>
+        <div class="form-grid tight">
+          <label>Start <input type="text" data-field="start" placeholder="e.g. August 2024"></label>
+          <label>End <input type="text" data-field="end" placeholder="e.g. June 2026"></label>
+        </div>
+        <label class="full-width">Achievements and duties (one per line)
+          <textarea data-field="bullets" rows="6"></textarea></label>
+      </div>
+      <button type="button" class="btn-link danger-link" data-remove>Remove role</button>
+    </div>
+  </template>
+
+  <template id="tpl-education">
+    <div class="block">
+      <div class="form-grid">
+        <label>Qualification <input type="text" data-field="qualification"></label>
+        <label>School <input type="text" data-field="school"></label>
+        <label>Start <input type="text" data-field="start"></label>
+        <label>End <input type="text" data-field="end"></label>
+        <label class="full-width">Details: grades, awards (one per line)
+          <textarea data-field="details" rows="3"></textarea></label>
+      </div>
+      <button type="button" class="btn-link danger-link" data-remove>Remove</button>
+    </div>
+  </template>
+
+  <template id="tpl-projects">
+    <div class="block">
+      <div class="form-grid">
+        <label class="full-width">Project name <input type="text" data-field="name"></label>
+        <label class="full-width">What you did (one per line)
+          <textarea data-field="bullets" rows="3"></textarea></label>
+      </div>
+      <button type="button" class="btn-link danger-link" data-remove>Remove project</button>
+    </div>
+  </template>
+
+  <template id="tpl-skills">
+    <div class="block block-row">
+      <label>Group <input type="text" data-field="category" placeholder="e.g. Tools"></label>
+      <label class="grow">Skills <input type="text" data-field="items" placeholder="Excel, Canva, …"></label>
+      <button type="button" class="btn-link danger-link" data-remove>Remove</button>
+    </div>
+  </template>
+
+  <script src="/api.js"></script>
+  <script src="/profile.js"></script>
+</body>
+</html>

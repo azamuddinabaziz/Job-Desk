@@ -96,9 +96,18 @@ function renderJobs() {
     notesCell.className = "notes";
     row.appendChild(notesCell);
 
-    // Edit + Delete buttons
+    // Details + Edit + Delete buttons
     const actionsCell = document.createElement("td");
     actionsCell.className = "actions";
+
+    // Details opens the panel from job-details.js
+    const detailsButton = document.createElement("button");
+    detailsButton.textContent = "Details";
+    detailsButton.className = "btn btn-small";
+    detailsButton.addEventListener("click", function () {
+      openJobDetails(job.id);
+    });
+    actionsCell.appendChild(detailsButton);
 
     const editButton = document.createElement("button");
     editButton.textContent = "Edit";
@@ -158,6 +167,7 @@ function renderSummary() {
   if (count("Interview")) parts.push(plural(count("Interview"), "interview"));
   if (count("Offer")) parts.push(plural(count("Offer"), "offer"));
   heroSummary.textContent = parts.join(" · ");
+  showNextInterview(); // adds "Next interview: …" (from job-details.js)
 }
 
 // Helper: a table cell with plain text. textContent (not innerHTML)
