@@ -11,19 +11,25 @@ How to run it (from the Job Desk folder, in the terminal):
 Then open http://localhost:8000 in your browser.
 """
 
+import mimetypes
 import os
+import re
+import uuid
 from datetime import date, datetime, timedelta, timezone
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
 import db
+import mailer
 import matching
+import pdf
 import skills
 import sources
 import tailor
 
 # static_url_path="" means static/style.css is served at /style.css
 app = Flask(__name__, static_folder="static", static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = 15 * 1024 * 1024  # biggest upload allowed
 
 STATUSES = ["Saved", "Applied", "Interview", "Offer", "Rejected"]
 FOLLOW_UP_AFTER_DAYS = 14  # "Applied" this long ago with no news -> follow up
@@ -64,6 +70,16 @@ def resume_view_page(resume_id):
     return send_from_directory(app.static_folder, "resume-view.html")
 
 
+@app.route("/cover-letter/view/<int:letter_id>")
+def cover_letter_view_page(letter_id):
+    return send_from_directory(app.static_folder, "cover-view.html")
+
+
+@app.route("/apply")
+def apply_page():
+    return send_from_directory(app.static_folder, "apply.html")
+
+
 # ---------------------------------------------------------------------------
 # Checking incoming data
 # ---------------------------------------------------------------------------
@@ -85,6 +101,7 @@ def clean_job(data):
         "dateApplied": str(data.get("dateApplied", "")).strip(),
         "status": str(data.get("status", "Saved")).strip(),
         "notes": str(data.get("notes", "")).strip(),
+        "recruiterEmail": str(data.get("recruiterEmail", "")).strip(),
     }
 
     if not job["company"] or not job["role"]:
@@ -93,6 +110,8 @@ def clean_job(data):
         return None, "Status must be one of: " + ", ".join(STATUSES) + "."
     if job["link"] and not job["link"].startswith(("http://", "https://")):
         return None, "Job link must start with http:// or https://"
+    if job["recruiterEmail"] and not mailer.valid_email(job["recruiterEmail"]):
+        return None, "Recruiter email doesn't look right (e.g. hr@company.com)."
     if job["dateApplied"]:
         try:
             date.fromisoformat(job["dateApplied"])  # expects YYYY-MM-DD
@@ -587,8 +606,8 @@ def tailor_prompt():
         return error("Fill in your master profile first (at least one role).")
     if len(job["description"]) < 50:
         return error("This job has no description yet. Paste the job description first.")
-    return jsonify({"prompt": tailor.build_prompt(
-        profile, job["company"], job["role"], job["description"])})
+    build = tailor.build_cover_prompt if data.get("kind") == "cover" else tailor.build_prompt
+    return jsonify({"prompt": build(profile, job["company"], job["role"], job["description"])})
 
 
 @app.post("/api/tailor/check")
@@ -597,8 +616,9 @@ def tailor_check():
     job, problem = job_for_tailoring(data)
     if problem:
         return error(problem)
+    check = tailor.check_cover_reply if data.get("kind") == "cover" else tailor.check_reply
     try:
-        result = tailor.check_reply(get_profile(), job["description"], data.get("reply", ""))
+        result = check(get_profile(), job["description"], data.get("reply", ""))
     except ValueError as e:
         return error(str(e))
     return jsonify(result)
@@ -640,6 +660,293 @@ def remove_resume(resume_id):
     if not db.delete_resume(resume_id):
         return error("Resume not found.", 404)
     return jsonify({"deleted": resume_id})
+
+
+@app.get("/api/resumes/<int:resume_id>.pdf")
+def resume_pdf(resume_id):
+    resume = db.get_resume(resume_id)
+    if resume is None:
+        return error("Resume not found.", 404)
+    return pdf_download(resume_pdf_bytes(resume_id),
+                        attachment_name("Resume", resume["jobId"]))
+
+
+# ---------------------------------------------------------------------------
+# Cover letters
+# ---------------------------------------------------------------------------
+
+@app.get("/api/cover-letters")
+def get_cover_letters():
+    return jsonify(db.list_cover_letters(request.args.get("jobId", type=int)))
+
+
+@app.post("/api/cover-letters")
+def add_cover_letter():
+    data = request.get_json(silent=True) or {}
+    lines = data.get("lines")
+    if not isinstance(lines, list) or not lines:
+        return error("Nothing to save. Check a reply first.")
+    job, problem = job_for_tailoring(data)
+    if problem:
+        return error(problem)
+    title = str(data.get("title", "")).strip() or "Cover letter"
+    content = tailor.build_cover_letter(get_profile(), lines, job["company"], job["role"],
+                                        date.today().strftime("%-d %B %Y"))
+    checks = {"lines": lines, "gaps": data.get("gaps", [])}
+    return jsonify(db.create_cover_letter(job["id"], title, content, checks)), 201
+
+
+@app.get("/api/cover-letters/<int:letter_id>")
+def get_cover_letter(letter_id):
+    letter = db.get_cover_letter(letter_id)
+    if letter is None:
+        return error("Cover letter not found.", 404)
+    return jsonify(letter)
+
+
+@app.delete("/api/cover-letters/<int:letter_id>")
+def remove_cover_letter(letter_id):
+    if not db.delete_cover_letter(letter_id):
+        return error("Cover letter not found.", 404)
+    return jsonify({"deleted": letter_id})
+
+
+@app.get("/api/cover-letters/<int:letter_id>.pdf")
+def cover_letter_pdf(letter_id):
+    letter = db.get_cover_letter(letter_id)
+    if letter is None:
+        return error("Cover letter not found.", 404)
+    return pdf_download(cover_letter_pdf_bytes(letter_id),
+                        attachment_name("Cover_Letter", letter["jobId"]))
+
+
+# ---------------------------------------------------------------------------
+# PDFs (made by Chrome from the same pages you see)
+# ---------------------------------------------------------------------------
+
+def page_pdf(path):
+    try:
+        return pdf.page_to_pdf(request.host_url.rstrip("/") + path)
+    except pdf.PdfError as e:
+        raise mailer.MailError(str(e))
+
+
+def resume_pdf_bytes(resume_id):
+    return page_pdf("/resume/view/%d" % resume_id)
+
+
+def cover_letter_pdf_bytes(letter_id):
+    return page_pdf("/cover-letter/view/%d" % letter_id)
+
+
+def file_part(text):
+    """'Bank Islam (M) Bhd' -> 'Bank_Islam_M_Bhd' (safe in a file name)."""
+    return re.sub(r"[^A-Za-z0-9]+", "_", text or "").strip("_")
+
+
+def attachment_name(kind, job_id):
+    """e.g. Ahmad_Ali_Resume_CIMB.pdf"""
+    job = db.get_job(job_id) if job_id else None
+    parts = [file_part(get_profile().get("name")), kind, file_part(job["company"]) if job else ""]
+    return "_".join(p for p in parts if p) + ".pdf"
+
+
+def pdf_download(data, filename):
+    return Response(data, mimetype="application/pdf", headers={
+        "Content-Disposition": 'attachment; filename="%s"' % filename})
+
+
+@app.errorhandler(mailer.MailError)
+def mail_error(e):
+    return error(str(e))
+
+
+# ---------------------------------------------------------------------------
+# Documents (certificates, transcripts...). Stored only on this Mac.
+# ---------------------------------------------------------------------------
+
+ALLOWED_DOCUMENTS = {".pdf", ".png", ".jpg", ".jpeg", ".doc", ".docx"}
+
+
+@app.get("/api/documents")
+def get_documents():
+    return jsonify(db.list_documents())
+
+
+@app.post("/api/documents")
+def upload_document():
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return error("Choose a file to upload.")
+    extension = os.path.splitext(upload.filename)[1].lower()
+    if extension not in ALLOWED_DOCUMENTS:
+        return error("Use a PDF, JPG, PNG or Word file.")
+    data = upload.read()
+    if not data:
+        return error("That file is empty.")
+    name = str(request.form.get("name", "")).strip() or os.path.splitext(upload.filename)[0]
+
+    # Saved under a random name, so an odd file name can't cause trouble
+    stored = uuid.uuid4().hex + extension
+    (db.documents_dir() / stored).write_bytes(data)
+    original = os.path.basename(upload.filename.replace("\\", "/"))
+    return jsonify(db.create_document(name[:100], stored, original, len(data))), 201
+
+
+@app.get("/api/documents/<int:document_id>/file")
+def download_document(document_id):
+    document = db.get_document(document_id)
+    if document is None:
+        return error("Document not found.", 404)
+    return send_from_directory(db.documents_dir(), document["filename"],
+                               download_name=document["originalName"])
+
+
+@app.delete("/api/documents/<int:document_id>")
+def remove_document(document_id):
+    if not db.delete_document(document_id):
+        return error("Document not found.", 404)
+    return jsonify({"deleted": document_id})
+
+
+# ---------------------------------------------------------------------------
+# Gmail connection (App Password stored only on this Mac)
+# ---------------------------------------------------------------------------
+
+def gmail_settings():
+    return db.get_setting("gmail", {}) or {}
+
+
+@app.get("/api/gmail")
+def read_gmail():
+    settings = gmail_settings()
+    # The password is never sent back to the browser
+    return jsonify({"connected": bool(settings.get("appPassword")),
+                    "address": settings.get("address", "")})
+
+
+@app.put("/api/gmail")
+def write_gmail():
+    data = request.get_json(silent=True) or {}
+    address = str(data.get("address", "")).strip()
+    password = re.sub(r"\s+", "", str(data.get("appPassword", "")))
+    if not mailer.valid_email(address):
+        return error("Enter your Gmail address.")
+    if len(password) != 16:
+        return error("The App Password is 16 letters (spaces don't matter).")
+    mailer.test_login(address, password)  # raises MailError if Gmail says no
+    db.set_setting("gmail", {"address": address, "appPassword": password})
+    return jsonify({"connected": True, "address": address})
+
+
+@app.delete("/api/gmail")
+def disconnect_gmail():
+    db.set_setting("gmail", {})
+    return jsonify({"connected": False, "address": ""})
+
+
+# ---------------------------------------------------------------------------
+# Applying by email
+# ---------------------------------------------------------------------------
+
+def default_email(job, profile):
+    name = profile.get("name") or ""
+    subject = "Application for %s%s" % (job["role"], (" – " + name) if name else "")
+    signature = "\n".join(x for x in (name, profile.get("phone"), profile.get("email"),
+                                       profile.get("linkedin")) if x)
+    body = (
+        "Dear Hiring Manager,\n\n"
+        "I would like to apply for the %s position at %s. Please find attached my "
+        "resume and cover letter for your consideration.\n\n"
+        "Thank you for your time. I look forward to hearing from you.\n\n"
+        "Best regards,\n%s" % (job["role"], job["company"], signature)
+    )
+    return subject, body
+
+
+@app.get("/api/jobs/<int:job_id>/application")
+def get_application(job_id):
+    job = db.get_job(job_id)
+    if job is None:
+        return error("Job not found.", 404)
+    subject, body = default_email(job, get_profile())
+    return jsonify({
+        "job": job,
+        "resumes": db.list_resumes(job_id),
+        "coverLetters": db.list_cover_letters(job_id),
+        "emails": db.list_emails(job_id),
+        "subject": subject,
+        "body": body,
+    })
+
+
+@app.post("/api/jobs/<int:job_id>/application")
+def send_application(job_id):
+    """Build the email with attachments and save it as a Gmail draft
+    (mode "draft") or send it (mode "send")."""
+    job = db.get_job(job_id)
+    if job is None:
+        return error("Job not found.", 404)
+    data = request.get_json(silent=True) or {}
+    mode = data.get("mode")
+    to_addr = str(data.get("to", "")).strip()
+    subject = " ".join(str(data.get("subject", "")).split())
+    body = str(data.get("body", "")).strip()
+
+    if mode not in ("draft", "send"):
+        return error("Unknown action.")
+    if not mailer.valid_email(to_addr):
+        return error("Enter the recruiter's email address (e.g. hr@company.com).")
+    if not subject or not body:
+        return error("The email needs a subject and a message.")
+    gmail = gmail_settings()
+    if not gmail.get("appPassword"):
+        return error("Connect your Gmail first.")
+
+    attachments = []
+    resume_id = data.get("resumeId")
+    if resume_id:
+        resume = db.get_resume(int(resume_id))
+        if resume is None or resume["jobId"] != job_id:
+            return error("That resume isn't for this job.")
+        attachments.append((attachment_name("Resume", job_id),
+                            resume_pdf_bytes(resume["id"]), "application/pdf"))
+    letter_id = data.get("coverLetterId")
+    if letter_id:
+        letter = db.get_cover_letter(int(letter_id))
+        if letter is None or letter["jobId"] != job_id:
+            return error("That cover letter isn't for this job.")
+        attachments.append((attachment_name("Cover_Letter", job_id),
+                            cover_letter_pdf_bytes(letter["id"]), "application/pdf"))
+    for document_id in data.get("documentIds") or []:
+        document = db.get_document(int(document_id))
+        if document is None:
+            return error("A ticked document no longer exists. Refresh the page.")
+        path = db.documents_dir() / document["filename"]
+        mime_type = mimetypes.guess_type(document["originalName"])[0] or "application/octet-stream"
+        attachments.append((document["originalName"], path.read_bytes(), mime_type))
+
+    message = mailer.build_message(gmail["address"], get_profile().get("name"),
+                                   to_addr, subject, body, attachments)
+    if mode == "draft":
+        mailer.save_draft(gmail["address"], gmail["appPassword"], message)
+        db.set_recruiter_email(job_id, to_addr)
+        updated = db.get_job(job_id)
+    else:
+        mailer.send(gmail["address"], gmail["appPassword"], message)
+        updated = db.mark_job_applied(job_id, to_addr)
+
+    names = [name for name, _, _ in attachments]
+    db.log_email(job_id, to_addr, subject, "draft" if mode == "draft" else "sent", names)
+    return jsonify({"job": updated, "attachments": names, "emails": db.list_emails(job_id)})
+
+
+@app.post("/api/jobs/<int:job_id>/mark-applied")
+def mark_applied(job_id):
+    job = db.mark_job_applied(job_id)
+    if job is None:
+        return error("Job not found.", 404)
+    return jsonify(job)
 
 
 # ---------------------------------------------------------------------------

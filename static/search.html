@@ -20,6 +20,7 @@
         <a href="/">Tracker</a>
         <a href="/search" class="active">Job Search</a>
         <a href="/resume">Resume</a>
+        <a href="/apply">Apply</a>
         <a href="/dashboard">Dashboard</a>
       </nav>
     </div>
@@ -28,7 +29,6 @@
   <section class="hero">
     <p class="eyebrow">Job Search</p>
     <h1>New roles.<br>Straight from the source.</h1>
-    <p class="lead">From the careers sites of companies you follow.</p>
   </section>
 
   <main>
@@ -58,13 +58,9 @@
     <!-- ===== Companies ===== -->
     <section class="card">
       <div class="list-header">
-        <h2>Companies you're watching</h2>
+        <h2>Companies <span class="info" title="Checked automatically every 12 hours. Manual companies: use Open site.">ⓘ</span></h2>
         <button id="check-all" class="btn btn-primary">Check all now</button>
       </div>
-      <p class="manual-note">
-        Checked automatically when you open this page, at most every 12 hours.
-        "Manual" companies block automatic checks, so use Open site to look yourself.
-      </p>
 
       <div class="table-wrapper">
         <table>
@@ -80,13 +76,18 @@
           <tbody id="company-list"></tbody>
         </table>
       </div>
+    </section>
 
-      <details class="add-company">
-        <summary>+ Add a company</summary>
+    <!-- ===== Settings: add a company + match score ===== -->
+    <section class="card">
+      <details>
+        <summary class="summary-heading">Settings</summary>
+
+        <h3 class="settings-heading">Add a company</h3>
         <form id="company-form">
           <div class="form-grid">
             <label>
-              Company name *
+              Company *
               <input type="text" id="company-name" required placeholder="e.g. Maybank">
             </label>
             <label>
@@ -97,43 +98,34 @@
                 <option value="successfactors">SuccessFactors</option>
                 <option value="greenhouse">Greenhouse</option>
                 <option value="lever">Lever</option>
-                <option value="manual">Manual (no automatic checks)</option>
+                <option value="manual">Manual</option>
               </select>
             </label>
             <label class="full-width">
-              Careers page URL *
+              Careers page *
               <input type="url" id="company-url" required
-                     placeholder="Open the company's job list in your browser and copy the address">
+                     placeholder="https://…">
             </label>
           </div>
           <div class="form-buttons">
             <button type="submit" class="btn btn-primary" id="company-submit">Add company</button>
           </div>
         </form>
-      </details>
-    </section>
 
-    <!-- ===== Preferences ===== -->
-    <section class="card">
-      <details>
-        <summary class="summary-heading">Match score settings</summary>
-        <p class="manual-note" style="margin-top: 12px">
-          Separate words with commas. Scores update for every job when you save.
-          Each job shows exactly which words added or removed points.
-        </p>
+        <h3 class="settings-heading">Match score <span class="info" title="Separate words with commas. Saving rescores every job.">ⓘ</span></h3>
         <form id="prefs-form">
           <div class="form-grid">
-            <label class="full-width">Kind of work you want (in job title, up to +45)
+            <label class="full-width">Roles · +45
               <textarea id="pref-roleKeywords" rows="2"></textarea></label>
-            <label class="full-width">Level that fits you (in job title, +10)
+            <label class="full-width">Level · +10
               <textarea id="pref-levelKeywords" rows="2"></textarea></label>
-            <label class="full-width">Your skills (in title or description, +5 each, up to +20)
+            <label class="full-width">Skills · +5 each
               <textarea id="pref-skillKeywords" rows="2"></textarea></label>
-            <label class="full-width">Your locations (+25; other Malaysian states −30)
+            <label class="full-width">Locations · +25
               <textarea id="pref-locations" rows="2"></textarea></label>
-            <label class="full-width">Might need more experience (in title, −15)
+            <label class="full-width">Stretch · −15
               <textarea id="pref-stretchKeywords" rows="2"></textarea></label>
-            <label class="full-width">Not for you (in title, −40)
+            <label class="full-width">Exclude · −40
               <textarea id="pref-excludeKeywords" rows="2"></textarea></label>
           </div>
           <div class="form-buttons">
@@ -143,8 +135,6 @@
       </details>
     </section>
   </main>
-
-  <footer>Job Desk · Personal job tracker</footer>
 
   <script src="/api.js"></script>
   <script src="/search.js"></script>

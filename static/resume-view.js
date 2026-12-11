@@ -98,12 +98,10 @@ function renderNotes(checks) {
   const notes = document.getElementById("notes");
   notes.innerHTML = "";
   const gaps = checks.gaps || [];
-  add(notes, "h3", "", "What this job asks for that your profile doesn't show");
+  add(notes, "h3", "", "Gaps");
   const list = add(notes, "ul");
   (gaps.length ? gaps : ["None listed."]).forEach(function (g) { add(list, "li", "", g); });
-  add(notes, "p", "manual-note",
-    "These were left out on purpose. If one is actually true, add it to your " +
-    "master profile and tailor again.");
+  add(notes, "p", "manual-note", "Left out on purpose. If one is true, add it to your profile.");
 }
 
 document.getElementById("print").addEventListener("click", function () {
@@ -119,6 +117,7 @@ document.getElementById("copy-text").addEventListener("click", async function ()
 
 async function start() {
   const id = location.pathname.split("/").pop(); // "/resume/view/7" -> "7"
+  document.getElementById("download-pdf").href = "/api/resumes/" + id + ".pdf";
   try {
     render(await api("GET", "/api/resumes/" + id));
   } catch (error) {

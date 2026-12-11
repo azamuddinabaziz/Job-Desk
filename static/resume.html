@@ -20,6 +20,7 @@
         <a href="/">Tracker</a>
         <a href="/search">Job Search</a>
         <a href="/resume" class="active">Resume</a>
+        <a href="/apply">Apply</a>
         <a href="/dashboard">Dashboard</a>
       </nav>
     </div>
@@ -28,23 +29,26 @@
   <section class="hero">
     <p class="eyebrow">Resume</p>
     <h1>Tailored to every job.<br>Never invented.</h1>
-    <p class="lead">Your master profile is the only source. Every line is fact-checked.</p>
     <div class="hero-actions">
-      <a class="btn" href="/profile">Edit master profile</a>
+      <div class="segmented" id="kind-switch">
+        <button type="button" data-kind="resume" class="on">Resume</button>
+        <button type="button" data-kind="cover">Cover letter</button>
+      </div>
+      <a class="btn" href="/profile">Master profile</a>
     </div>
   </section>
 
   <main>
     <!-- Shown if the profile is still empty -->
     <p class="error-banner" id="profile-warning" hidden>
-      Your master profile is empty. <a href="/profile">Fill it in first ›</a>
+      Profile empty. <a href="/profile">Fill it in ›</a>
     </p>
 
     <!-- ===== Step 1 ===== -->
     <section class="card step">
       <div class="step-number">1</div>
       <h2>Choose the job</h2>
-      <label>Job from your tracker
+      <label>Job
         <select id="job-select"></select>
       </label>
       <p class="manual-note" id="job-description-note"></p>
@@ -65,10 +69,8 @@
     <!-- ===== Step 2 ===== -->
     <section class="card step" id="step-prompt" hidden>
       <div class="step-number">2</div>
-      <h2>Copy this prompt into Claude</h2>
-      <p class="manual-note">
-        Free: use your normal Claude chat. Start a new chat, paste the whole prompt, and send it.
-      </p>
+      <h2>Copy prompt</h2>
+      <p class="manual-note">Paste into a new Claude chat.</p>
       <textarea id="prompt" rows="10" readonly></textarea>
       <div class="form-buttons">
         <button type="button" class="btn btn-primary" id="copy-prompt">Copy prompt</button>
@@ -81,7 +83,7 @@
     <section class="card step" id="step-reply" hidden>
       <div class="step-number">3</div>
       <h2>Paste Claude's reply</h2>
-      <textarea id="reply" rows="8" placeholder="Paste the whole reply here, including the { … } part"></textarea>
+      <textarea id="reply" rows="8" placeholder="Paste the full reply…"></textarea>
       <div class="form-buttons">
         <button type="button" class="btn btn-primary" id="check-reply">Fact-check reply</button>
       </div>
@@ -92,25 +94,22 @@
       <div class="step-number">4</div>
       <h2>Review</h2>
       <p class="lead-small" id="check-summary"></p>
-      <p class="manual-note">
-        Ticked lines go on your resume. Blocked lines can't be used. Lines marked
-        "Check" start unticked: tick one only if it's completely true.
-      </p>
+      <p class="manual-note">Ticked = included. Tick "Check" lines only if true.</p>
 
       <div id="review-lines"></div>
 
       <div class="gap-grid">
         <div>
-          <h3>What this job asks for that your profile doesn't show</h3>
+          <h3>Gaps</h3>
           <ul id="gaps" class="plain-list"></ul>
         </div>
-        <div>
-          <h3>Where you match</h3>
+        <div id="matches-box">
+          <h3>Matches</h3>
           <ul id="matches" class="plain-list"></ul>
         </div>
       </div>
 
-      <label>Name this resume
+      <label>Name
         <input type="text" id="resume-title"></label>
       <div class="form-buttons">
         <button type="button" class="btn btn-primary" id="save-resume">Save and preview</button>
@@ -121,10 +120,10 @@
     <section class="card">
       <h2>Saved resumes</h2>
       <ul id="saved-resumes" class="follow-up-list"></ul>
+      <h2 class="spaced-heading">Saved cover letters</h2>
+      <ul id="saved-letters" class="follow-up-list"></ul>
     </section>
   </main>
-
-  <footer>Job Desk · Personal job tracker</footer>
 
   <script src="/api.js"></script>
   <script src="/resume.js"></script>

@@ -1210,6 +1210,25 @@ h3 {
   padding-left: 18px;
 }
 
+/* Cover letter on the same paper */
+.letter {
+  font-size: 11pt;
+  line-height: 1.5;
+}
+.letter p {
+  margin: 0 0 12px;
+  white-space: pre-line; /* keeps the line breaks in the address and sign-off */
+}
+.letter .paper-contact {
+  margin-bottom: 24px;
+}
+.letter-re {
+  font-weight: 700;
+}
+.letter-signoff {
+  margin-top: 20px !important;
+}
+
 /* When printing: only the white paper, no app around it */
 @media print {
   @page {
@@ -1278,4 +1297,106 @@ h3 {
   .gap-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Small "ⓘ" marker: hover it to see the hint */
+.info {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+  cursor: help;
+  margin-left: 6px;
+}
+
+/* Sub-headings inside the Job Search "Settings" panel */
+.settings-heading {
+  margin: 24px 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.spaced-heading {
+  margin-top: 32px;
+}
+
+/* Links under "Resumes & cover letters" in the job Details panel */
+.dialog-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-top: 12px;
+}
+
+/* =========================================================
+   Apply page
+   ========================================================= */
+
+.doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.doc-list li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.doc-list li:last-child {
+  border-bottom: none;
+}
+
+.doc-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.doc-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.result-box {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--raised);
+}
+
+.result-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.how-to {
+  margin-top: 16px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.how-to summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.how-to ol {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+
+.how-to a {
+  color: var(--accent);
 }

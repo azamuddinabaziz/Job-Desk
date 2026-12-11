@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apply · Job Desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="theme-color" content="#000000">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Job Desk</a>
+      <nav class="nav">
+        <a href="/">Tracker</a>
+        <a href="/search">Job Search</a>
+        <a href="/resume">Resume</a>
+        <a href="/apply" class="active">Apply</a>
+        <a href="/dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow">Apply</p>
+    <h1>One job.<br>One careful email.</h1>
+  </section>
+
+  <main>
+    <!-- ===== Gmail connection (shown until connected) ===== -->
+    <section class="card" id="gmail-card" hidden>
+      <h2>Connect Gmail</h2>
+      <div class="form-grid">
+        <label>Gmail address
+          <input type="email" id="gmail-address" placeholder="you@gmail.com"></label>
+        <label>App Password
+          <input type="password" id="gmail-password" placeholder="16 letters" autocomplete="off"></label>
+      </div>
+      <details class="how-to">
+        <summary>How to get an App Password</summary>
+        <ol>
+          <li>Turn on <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener noreferrer">2-Step Verification</a>.</li>
+          <li>Open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">App Passwords</a>.</li>
+          <li>Type "Job Desk" and click Create.</li>
+          <li>Copy the 16 letters here. Cancel it there any time.</li>
+        </ol>
+      </details>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="gmail-connect">Connect</button>
+      </div>
+    </section>
+
+    <!-- ===== The job ===== -->
+    <section class="card">
+      <label>Job
+        <select id="job-select"></select></label>
+      <p class="empty" id="no-jobs" hidden>No jobs yet. <a href="/search">Find one ›</a></p>
+    </section>
+
+    <div id="compose" hidden>
+      <!-- ===== Email ===== -->
+      <section class="card">
+        <div class="list-header">
+          <h2>Email</h2>
+          <span class="item-detail" id="gmail-status"></span>
+        </div>
+        <div class="form-grid">
+          <label class="full-width">To
+            <input type="email" id="email-to" placeholder="Recruiter's email"></label>
+          <label class="full-width">Subject
+            <input type="text" id="email-subject"></label>
+          <label class="full-width">Message
+            <textarea id="email-body" rows="12"></textarea></label>
+        </div>
+      </section>
+
+      <!-- ===== Attachments ===== -->
+      <section class="card">
+        <h2>Attachments</h2>
+        <div class="form-grid">
+          <label>Resume
+            <select id="resume-select"></select></label>
+          <label>Cover letter
+            <select id="letter-select"></select></label>
+        </div>
+        <p class="manual-note" id="make-links"></p>
+
+        <h3 class="settings-heading">Documents</h3>
+        <ul class="doc-list" id="doc-list"></ul>
+        <details class="add-company">
+          <summary>+ Upload document</summary>
+          <form id="upload-form" class="form-grid">
+            <label>Name
+              <input type="text" id="doc-name" placeholder="e.g. Degree transcript"></label>
+            <label>File
+              <input type="file" id="doc-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" required></label>
+            <div class="form-buttons full-width">
+              <button type="submit" class="btn btn-small btn-primary">Upload</button>
+            </div>
+          </form>
+        </details>
+      </section>
+
+      <!-- ===== Send ===== -->
+      <section class="card">
+        <div class="form-buttons">
+          <button type="button" class="btn btn-primary" id="save-draft">Save to Gmail Drafts</button>
+          <button type="button" class="btn" id="send-now">Send now</button>
+          <span class="saved-note" id="working" hidden>Preparing PDFs…</span>
+        </div>
+        <div id="result" class="result-box" hidden></div>
+
+        <h3 class="settings-heading">History</h3>
+        <ul class="follow-up-list" id="history"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="/api.js"></script>
+  <script src="/apply.js"></script>
+</body>
+</html>

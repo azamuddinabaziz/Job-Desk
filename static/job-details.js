@@ -36,6 +36,8 @@ async function openJobDetails(jobId) {
   document.getElementById("dialog-description").value = job.description || "";
   document.getElementById("dialog-description-saved").hidden = true;
   document.getElementById("dialog-tailor-link").href = "/resume?job=" + job.id;
+  document.getElementById("dialog-cover-link").href = "/resume?kind=cover&job=" + job.id;
+  document.getElementById("dialog-apply-link").href = "/apply?job=" + job.id;
   document.getElementById("interview-form").reset();
 
   jobDialog.showModal(); // built-in: shows the dialog above the page
@@ -133,18 +135,24 @@ document.getElementById("interview-form").addEventListener("submit", async funct
 async function loadDialogResumes() {
   const list = document.getElementById("dialog-resumes");
   list.innerHTML = "";
-  const resumes = await api("GET", "/api/resumes?jobId=" + dialogJobId);
+  const results = await Promise.all([
+    api("GET", "/api/resumes?jobId=" + dialogJobId),
+    api("GET", "/api/cover-letters?jobId=" + dialogJobId),
+  ]);
+  const items = results[0].map(function (r) { return { doc: r, url: "/resume/view/", label: "Resume" }; })
+    .concat(results[1].map(function (c) { return { doc: c, url: "/cover-letter/view/", label: "Cover letter" }; }));
 
-  if (resumes.length === 0) {
+  if (items.length === 0) {
     list.appendChild(makeEl("li", "muted-item", "None yet."));
     return;
   }
-  resumes.forEach(function (resume) {
+  items.forEach(function (entry) {
     const item = makeEl("li");
-    const link = makeEl("a", "", resume.title);
-    link.href = "/resume/view/" + resume.id;
+    const link = makeEl("a", "", entry.doc.title);
+    link.href = entry.url + entry.doc.id;
     item.appendChild(link);
-    item.appendChild(makeEl("span", "item-detail", resume.createdAt.slice(0, 10)));
+    item.appendChild(makeEl("span", "item-detail",
+      entry.label + " · " + entry.doc.createdAt.slice(0, 10)));
     list.appendChild(item);
   });
 }

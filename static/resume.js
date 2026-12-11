@@ -11,6 +11,8 @@ const PASTE = "paste"; // value of the "paste a description" option
 
 let trackerJobs = [];
 let lastCheck = null; // result of the last fact-check
+// What we're making: "resume" or "cover" (cover letter). Same steps for both.
+let kind = new URLSearchParams(location.search).get("kind") === "cover" ? "cover" : "resume";
 
 const STATUS_LABELS = {
   ok: "✓ Passed",
@@ -23,6 +25,25 @@ const SECTION_NAMES = {
   project: "Projects",
   skill: "Skills",
 };
+
+// ---------- Resume | Cover letter switch ----------
+
+const kindButtons = document.querySelectorAll("#kind-switch button");
+
+function showKind() {
+  kindButtons.forEach(function (b) { b.classList.toggle("on", b.dataset.kind === kind); });
+  $("matches-box").hidden = kind === "cover";
+  $("save-resume").textContent = "Save and preview";
+  // Switching starts over from step 1
+  $("step-prompt").hidden = $("step-reply").hidden = $("step-review").hidden = true;
+}
+
+kindButtons.forEach(function (button) {
+  button.addEventListener("click", function () {
+    kind = button.dataset.kind;
+    showKind();
+  });
+});
 
 function $(id) {
   return document.getElementById(id);
@@ -74,11 +95,9 @@ function onJobChange() {
   if (pasting) {
     note.textContent = "";
   } else if (job && job.description) {
-    note.textContent = "Uses the description saved with this job (" +
-      job.description.length.toLocaleString() + " characters).";
+    note.textContent = "Description saved ✓";
   } else {
-    note.textContent = "This job has no description saved. Open it on the Tracker, " +
-      "click Details, paste the description, and save it. Or choose \"Paste a job description\".";
+    note.textContent = "No description saved. Add it in Tracker › Details, or paste one.";
   }
   // Starting over for a different job
   $("step-prompt").hidden = $("step-reply").hidden = $("step-review").hidden = true;
@@ -90,12 +109,13 @@ jobSelect.addEventListener("change", onJobChange);
 function jobPayload() {
   if (jobSelect.value === PASTE) {
     return {
+      kind: kind,
       company: $("paste-company").value,
       role: $("paste-role").value,
       description: $("paste-description").value,
     };
   }
-  return { jobId: Number(jobSelect.value) };
+  return { kind: kind, jobId: Number(jobSelect.value) };
 }
 
 $("make-prompt").addEventListener("click", async function () {
@@ -157,9 +177,11 @@ function renderReview() {
   let currentSection = null;
 
   lastCheck.lines.forEach(function (line) {
-    if (line.section !== currentSection) {
-      currentSection = line.section;
-      container.appendChild(makeEl("h3", "review-section", SECTION_NAMES[line.section]));
+    // Cover letters are grouped by paragraph, resumes by section
+    const heading = line.section === "letter" ? line.ref : SECTION_NAMES[line.section];
+    if (heading !== currentSection) {
+      currentSection = heading;
+      container.appendChild(makeEl("h3", "review-section", heading));
     }
 
     const row = makeEl("label", "review-line review-" + line.status);
@@ -194,7 +216,8 @@ function renderReview() {
 
   const job = selectedJob();
   const company = job ? job.company : $("paste-company").value;
-  $("resume-title").value = (company || "Tailored resume") + " · " +
+  $("resume-title").value = (company || (kind === "cover" ? "Cover letter" : "Tailored resume")) +
+    (kind === "cover" ? " · Cover letter · " : " · ") +
     new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
@@ -209,6 +232,15 @@ $("save-resume").addEventListener("click", async function () {
   if (!lastCheck) return;
   const job = selectedJob();
   try {
+    if (kind === "cover") {
+      const payload = jobPayload();
+      payload.title = $("resume-title").value;
+      payload.lines = lastCheck.lines;
+      payload.gaps = lastCheck.gaps;
+      const saved = await api("POST", "/api/cover-letters", payload);
+      location.href = "/cover-letter/view/" + saved.id;
+      return;
+    }
     const saved = await api("POST", "/api/resumes", {
       jobId: job ? job.id : null,
       title: $("resume-title").value,
@@ -226,24 +258,29 @@ $("save-resume").addEventListener("click", async function () {
 // ---------- Saved resumes ----------
 
 async function loadSavedResumes() {
-  const list = $("saved-resumes");
+  await fillSaved($("saved-resumes"), "/api/resumes", "/resume/view/");
+  await fillSaved($("saved-letters"), "/api/cover-letters", "/cover-letter/view/");
+}
+
+// One saved list (resumes or cover letters) with view links and Delete
+async function fillSaved(list, apiUrl, viewUrl) {
   list.innerHTML = "";
-  const resumes = await api("GET", "/api/resumes");
-  if (resumes.length === 0) {
+  const items = await api("GET", apiUrl);
+  if (items.length === 0) {
     list.appendChild(makeEl("li", "", "None yet."));
     return;
   }
-  resumes.forEach(function (resume) {
+  items.forEach(function (saved) {
     const item = makeEl("li");
-    const link = makeEl("a", "", resume.title);
-    link.href = "/resume/view/" + resume.id;
+    const link = makeEl("a", "", saved.title);
+    link.href = viewUrl + saved.id;
     item.appendChild(link);
-    item.appendChild(makeEl("span", "wait", resume.createdAt.slice(0, 10)));
+    item.appendChild(makeEl("span", "wait", saved.createdAt.slice(0, 10)));
     const remove = makeEl("button", "btn btn-small btn-danger", "Delete");
     remove.type = "button";
     remove.addEventListener("click", async function () {
-      if (!confirm("Delete \"" + resume.title + "\"?")) return;
-      await api("DELETE", "/api/resumes/" + resume.id);
+      if (!confirm("Delete \"" + saved.title + "\"?")) return;
+      await api("DELETE", apiUrl + "/" + saved.id);
       loadSavedResumes();
     });
     item.appendChild(remove);
@@ -259,6 +296,7 @@ async function start() {
     const profile = await api("GET", "/api/profile");
     $("profile-warning").hidden = profile.roles.length > 0;
     await loadJobsIntoSelect();
+    showKind();
     await loadSavedResumes();
   } catch (error) {
     alert(error.message);

@@ -153,13 +153,11 @@ function renderFollowUp(stats) {
   list.innerHTML = "";
 
   if (stats.followUp.length === 0) {
-    note.textContent = "Nothing yet. Applications still at \"Applied\" after " +
-      stats.followUpAfterDays + " days will show up here.";
+    note.textContent = "Nothing to follow up.";
     return;
   }
 
-  note.textContent = "Still at \"Applied\" after " + stats.followUpAfterDays +
-    "+ days. Consider a polite follow-up email.";
+  note.textContent = "Applied " + stats.followUpAfterDays + "+ days ago.";
 
   stats.followUp.forEach(function (job) {
     const item = document.createElement("li");
@@ -186,7 +184,7 @@ function renderInterviews(interviews) {
   list.innerHTML = "";
 
   if (interviews.length === 0) {
-    note.textContent = "None scheduled. Add interviews from a job's Details on the Tracker.";
+    note.textContent = "None scheduled.";
     return;
   }
   note.textContent = "";
@@ -232,16 +230,15 @@ function renderSkills(report) {
   chart.innerHTML = "";
 
   if (report.jobsAnalysed === 0 || report.skills.length === 0) {
-    note.textContent = "Not enough data yet. Save some jobs from Job Search (their full " +
-      "descriptions are used) and this fills in.";
+    note.textContent = "Save jobs from Job Search to see this.";
     return;
   }
 
   const gaps = report.skills.filter(function (s) { return !s.youHaveIt; }).slice(0, 3)
     .map(function (s) { return s.skill; });
-  note.textContent = "Based on " + report.jobsAnalysed + " job descriptions relevant to you." +
-    (gaps.length ? " Most-requested skills not in your profile: " + gaps.join(", ") + "." : "") +
-    (report.profileFilled ? "" : " Fill in your master profile so Job Desk knows what you have.");
+  note.textContent = "From " + report.jobsAnalysed + " jobs." +
+    (gaps.length ? " Top gaps: " + gaps.join(", ") + "." : "") +
+    (report.profileFilled ? "" : " Fill in your profile first.");
 
   const top = report.skills.slice(0, 15);
   const biggest = Math.max(1, ...top.map(function (s) { return s.jobs; }));

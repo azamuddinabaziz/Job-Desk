@@ -363,3 +363,129 @@ def build_resume(profile, lines):
         "projects": projects,
         "skills": skills,
     }
+
+
+# ===========================================================================
+# Cover letters: same idea, same checks
+# ===========================================================================
+# Job Desk writes the fixed parts itself (greeting, "I am writing to apply
+# for...", the sign-off). Claude only writes the middle, one sentence at a
+# time, and every sentence names the facts it's based on, so each one can
+# be fact-checked like a resume line.
+
+COVER_PROMPT_TEMPLATE = """You are helping me write the middle of a cover letter for one specific job.
+
+STRICT RULES (follow every one):
+1. Use ONLY the facts in MY PROFILE below. Do not claim any skill, tool, qualification, employer, job title, date, number, responsibility or achievement that is not stated there.
+2. You may choose the most relevant facts and reword them so they speak to this job, but the meaning must stay true to the facts. Do not exaggerate (no turning "assisted" into "led").
+3. Copy every number exactly as written in my facts. Never estimate, round or add numbers.
+4. Write 2 or 3 short paragraphs, 2-4 sentences each, in plain, professional British English. Every sentence must list the IDs of the facts it is based on, in "sources".
+5. You may write at most ONE sentence about why this company or role interests me. Base it only on the job description, use source "JOB", and keep it modest and specific (no flattery, no claims about me).
+6. Do NOT write the greeting, the opening line ("I am writing to apply..."), the closing thanks or the sign-off. Those are added automatically.
+7. If the job asks for something my profile does not show, list it in "gaps". Never claim it in the letter.
+8. Reply with ONLY the JSON described at the end. No other text.
+
+MY PROFILE (facts with IDs):
+{facts}
+
+THE JOB:
+Company: {company}
+Role: {role}
+Description:
+{description}
+
+REPLY FORMAT (JSON only):
+{{
+  "paragraphs": [
+    {{"sentences": [{{"text": "...", "sources": ["R1.2"]}}, {{"text": "...", "sources": ["D1"]}}]}}
+  ],
+  "gaps": ["a job requirement my profile does not show"]
+}}
+"""
+
+
+def build_cover_prompt(profile, company, role, description):
+    facts = profile_facts(profile)
+    return COVER_PROMPT_TEMPLATE.format(
+        facts="\n".join("[%s] %s" % (fid, text) for fid, text in facts),
+        company=company or "(not given)",
+        role=role or "(not given)",
+        description=(description or "(not given)").strip(),
+    )
+
+
+def check_cover_reply(profile, job_description, reply_text):
+    """Fact-check a cover letter reply, sentence by sentence."""
+    data = parse_reply(reply_text)
+    facts = dict(profile_facts(profile))
+    profile_stems = {stem(w) for w in words(" ".join(facts.values()))}
+    job_stems = {stem(w) for w in words(job_description)}
+
+    lines = []
+    job_sentences = 0
+    for p, paragraph in enumerate(data.get("paragraphs") or [], start=1):
+        if not isinstance(paragraph, dict):
+            continue
+        for sentence in paragraph.get("sentences") or []:
+            if not isinstance(sentence, dict):
+                continue
+            text = str(sentence.get("text", "")).strip()
+            sources = [str(s).strip() for s in sentence.get("sources") or [] if str(s).strip()]
+
+            if sources == ["JOB"]:
+                # About the company/role, not about you. Allowed once, and
+                # always left for you to decide.
+                job_sentences += 1
+                numbers_added = sorted(numbers(text) - numbers(job_description))
+                if job_sentences > 1:
+                    status, issues = "error", ["Only one sentence about the company is allowed."]
+                elif numbers_added:
+                    status, issues = "error", ["Number(s) not in the job ad: %s." %
+                                               ", ".join(numbers_added)]
+                else:
+                    status, issues = "warning", [
+                        "About the company, not you. Keep it only if it's what you really think."]
+            else:
+                status, issues = check_line(text, sources, facts, profile_stems, job_stems)
+
+            lines.append({
+                "id": len(lines) + 1, "section": "letter", "ref": "Paragraph %d" % p,
+                "text": text, "sources": sources, "status": status, "issues": issues,
+                "include": status == "ok",
+            })
+
+    return {
+        "lines": lines,
+        "matches": [],
+        "gaps": [str(g) for g in data.get("gaps") or []],
+        "counts": {s: sum(1 for l in lines if l["status"] == s)
+                   for s in ("ok", "warning", "error")},
+    }
+
+
+def build_cover_letter(profile, lines, company, role, today):
+    """The final letter: your header + fixed opening + the sentences you
+    kept (grouped into their paragraphs) + fixed closing."""
+    kept = [l for l in lines if l.get("include") and l.get("status") != "error"
+            and l.get("section") == "letter"]
+    paragraphs = []
+    for line in kept:
+        if paragraphs and paragraphs[-1]["ref"] == line["ref"]:
+            paragraphs[-1]["sentences"].append(line["text"])
+        else:
+            paragraphs.append({"ref": line["ref"], "sentences": [line["text"]]})
+
+    company = company or "your organisation"
+    role_text = ("the " + role + " position") if role else "this position"
+    return {
+        "header": {k: profile.get(k, "") for k in ("name", "location", "phone", "email", "linkedin")},
+        "date": today,
+        "company": company,
+        "role": role,
+        "greeting": "Dear Hiring Manager,",
+        "opening": "I am writing to apply for %s at %s." % (role_text, company),
+        "paragraphs": [" ".join(p["sentences"]) for p in paragraphs],
+        "closing": "Thank you for considering my application. I would welcome the "
+                   "opportunity to discuss it with you.",
+        "signoff": "Yours sincerely,",
+    }

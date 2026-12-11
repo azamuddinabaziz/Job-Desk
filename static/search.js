@@ -128,7 +128,7 @@ async function checkCompanies(toCheck) {
   for (let i = 0; i < toCheck.length; i++) {
     const company = toCheck[i];
     progress.textContent = "Checking " + company.name + " (" + (i + 1) + " of " +
-      toCheck.length + ")… this can take up to a minute for big employers.";
+      toCheck.length + ")…";
     try {
       const result = await api("POST", "/api/companies/" + company.id + "/check");
       totalNew += result.new || 0;

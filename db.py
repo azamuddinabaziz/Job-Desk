@@ -11,7 +11,7 @@ to know about SQL. It just calls functions like list_jobs() or create_job().
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 # The database file lives in a "data" folder next to this file.
@@ -74,6 +74,8 @@ def init_db():
         # Added later: our own copy of the job description.
         # Older databases don't have this column yet, so we add it if missing.
         add_column_if_missing(conn, "jobs", "description", "TEXT NOT NULL DEFAULT ''")
+        # Added later: where to email your application
+        add_column_if_missing(conn, "jobs", "recruiter_email", "TEXT NOT NULL DEFAULT ''")
 
         # Interviews for a job (deleted automatically with the job)
         conn.execute(
@@ -102,6 +104,50 @@ def init_db():
                 content    TEXT NOT NULL,   -- JSON: the final resume
                 checks     TEXT NOT NULL,   -- JSON: fact-check results
                 created_at TEXT NOT NULL
+            )
+            """
+        )
+
+        # Tailored cover letters (same idea as resumes)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS cover_letters (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id     INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+                title      TEXT NOT NULL,
+                content    TEXT NOT NULL,   -- JSON: the final letter
+                checks     TEXT NOT NULL,   -- JSON: fact-check results
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+        # Your certificates, transcripts etc. The files themselves live in
+        # data/documents/ (private: never uploaded to GitHub).
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS documents (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                name          TEXT NOT NULL,   -- e.g. "Degree transcript"
+                filename      TEXT NOT NULL,   -- stored name in data/documents
+                original_name TEXT NOT NULL,   -- name of the file you uploaded
+                size          INTEGER NOT NULL,
+                created_at    TEXT NOT NULL
+            )
+            """
+        )
+
+        # Every application email you sent or saved as a draft
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS emails (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id      INTEGER REFERENCES jobs(id) ON DELETE CASCADE,
+                to_addr     TEXT NOT NULL,
+                subject     TEXT NOT NULL,
+                mode        TEXT NOT NULL,   -- "draft" or "sent"
+                attachments TEXT NOT NULL,   -- JSON list of file names
+                created_at  TEXT NOT NULL
             )
             """
         )
@@ -197,6 +243,7 @@ def row_to_job(row):
         "status": row["status"],
         "notes": row["notes"],
         "description": row["description"],
+        "recruiterEmail": row["recruiter_email"],
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -230,13 +277,13 @@ def create_job(job):
         cursor = conn.execute(
             """
             INSERT INTO jobs (company, role, link, date_applied, status, notes,
-                              description, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                              description, recruiter_email, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 job["company"], job["role"], job["link"], job["dateApplied"],
                 job["status"], job["notes"], job.get("description", ""),
-                timestamp, timestamp,
+                job.get("recruiterEmail", ""), timestamp, timestamp,
             ),
         )
         new_id = cursor.lastrowid
@@ -250,12 +297,12 @@ def update_job(job_id, job):
             """
             UPDATE jobs
                SET company = ?, role = ?, link = ?, date_applied = ?,
-                   status = ?, notes = ?, updated_at = ?
+                   status = ?, notes = ?, recruiter_email = ?, updated_at = ?
              WHERE id = ?
             """,
             (
                 job["company"], job["role"], job["link"], job["dateApplied"],
-                job["status"], job["notes"], now(), job_id,
+                job["status"], job["notes"], job.get("recruiterEmail", ""), now(), job_id,
             ),
         )
         if cursor.rowcount == 0:  # no row had that id
@@ -273,6 +320,31 @@ def update_job_description(job_id, description):
         if cursor.rowcount == 0:
             return None
     return get_job(job_id)
+
+
+def mark_job_applied(job_id, recruiter_email=None):
+    """After sending an application: status Saved -> Applied, today's date
+    if none yet, and remember the recruiter's email."""
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE jobs
+               SET status = CASE WHEN status = 'Saved' THEN 'Applied' ELSE status END,
+                   date_applied = CASE WHEN date_applied = '' THEN ? ELSE date_applied END,
+                   updated_at = ?
+             WHERE id = ?
+            """,
+            (date.today().isoformat(), now(), job_id),
+        )
+    if recruiter_email is not None:
+        set_recruiter_email(job_id, recruiter_email)
+    return get_job(job_id)
+
+
+def set_recruiter_email(job_id, recruiter_email):
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET recruiter_email = ? WHERE id = ?",
+                     (recruiter_email, job_id))
 
 
 def delete_job(job_id):
@@ -405,6 +477,126 @@ def create_resume(job_id, title, content, checks):
 def delete_resume(resume_id):
     with connect() as conn:
         return conn.execute("DELETE FROM resumes WHERE id = ?", (resume_id,)).rowcount > 0
+
+
+# ===========================================================================
+# Cover letters
+# ===========================================================================
+
+def row_to_cover_letter(row, full=True):
+    letter = {"id": row["id"], "jobId": row["job_id"], "title": row["title"],
+              "createdAt": row["created_at"]}
+    if full:
+        letter["content"] = json.loads(row["content"])
+        letter["checks"] = json.loads(row["checks"])
+    return letter
+
+
+def list_cover_letters(job_id=None):
+    sql, params = "SELECT * FROM cover_letters", ()
+    if job_id is not None:
+        sql, params = sql + " WHERE job_id = ?", (job_id,)
+    with connect() as conn:
+        rows = conn.execute(sql + " ORDER BY id DESC", params).fetchall()
+    return [row_to_cover_letter(row, full=False) for row in rows]
+
+
+def get_cover_letter(letter_id):
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM cover_letters WHERE id = ?", (letter_id,)).fetchone()
+    return row_to_cover_letter(row) if row else None
+
+
+def create_cover_letter(job_id, title, content, checks):
+    with connect() as conn:
+        cursor = conn.execute(
+            "INSERT INTO cover_letters (job_id, title, content, checks, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (job_id, title, json.dumps(content), json.dumps(checks), now()),
+        )
+        new_id = cursor.lastrowid
+    return get_cover_letter(new_id)
+
+
+def delete_cover_letter(letter_id):
+    with connect() as conn:
+        return conn.execute("DELETE FROM cover_letters WHERE id = ?",
+                            (letter_id,)).rowcount > 0
+
+
+# ===========================================================================
+# Documents (certificates, transcripts, ...)
+# ===========================================================================
+
+def documents_dir():
+    """Folder for uploaded files, next to the database (inside data/)."""
+    folder = DB_PATH.parent / "documents"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def row_to_document(row):
+    return {"id": row["id"], "name": row["name"], "filename": row["filename"],
+            "originalName": row["original_name"], "size": row["size"],
+            "createdAt": row["created_at"]}
+
+
+def list_documents():
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM documents ORDER BY name COLLATE NOCASE").fetchall()
+    return [row_to_document(row) for row in rows]
+
+
+def get_document(document_id):
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+    return row_to_document(row) if row else None
+
+
+def create_document(name, filename, original_name, size):
+    with connect() as conn:
+        cursor = conn.execute(
+            "INSERT INTO documents (name, filename, original_name, size, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (name, filename, original_name, size, now()),
+        )
+        new_id = cursor.lastrowid
+    return get_document(new_id)
+
+
+def delete_document(document_id):
+    """Delete the record and the file itself."""
+    document = get_document(document_id)
+    if document is None:
+        return False
+    with connect() as conn:
+        conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+    path = documents_dir() / document["filename"]
+    if path.exists():
+        path.unlink()
+    return True
+
+
+# ===========================================================================
+# Application emails (a log of what you sent)
+# ===========================================================================
+
+def log_email(job_id, to_addr, subject, mode, attachment_names):
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO emails (job_id, to_addr, subject, mode, attachments, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (job_id, to_addr, subject, mode, json.dumps(attachment_names), now()),
+        )
+
+
+def list_emails(job_id):
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM emails WHERE job_id = ? ORDER BY id DESC",
+                            (job_id,)).fetchall()
+    return [{"id": r["id"], "to": r["to_addr"], "subject": r["subject"], "mode": r["mode"],
+             "attachments": json.loads(r["attachments"]), "createdAt": r["created_at"]}
+            for r in rows]
 
 
 # ===========================================================================

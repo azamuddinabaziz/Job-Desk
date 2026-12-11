@@ -22,6 +22,7 @@ const linkInput = document.getElementById("link");
 const dateInput = document.getElementById("date-applied");
 const statusInput = document.getElementById("status");
 const notesInput = document.getElementById("notes");
+const recruiterInput = document.getElementById("recruiter-email");
 
 const filterButtons = document.querySelectorAll("#filter button");
 const formCard = document.getElementById("job-form-card");
@@ -139,7 +140,7 @@ function renderJobs() {
 
   // Empty message
   if (jobs.length === 0) {
-    emptyMessage.textContent = "No jobs yet. Add your first one below.";
+    emptyMessage.textContent = "No jobs yet.";
     emptyMessage.hidden = false;
   } else if (visibleJobs.length === 0) {
     emptyMessage.textContent = "No jobs with status \"" + selectedStatus + "\".";
@@ -152,7 +153,7 @@ function renderJobs() {
 // The line under the big headline, e.g. "5 jobs · 3 applied · 1 interview"
 function renderSummary() {
   if (jobs.length === 0) {
-    heroSummary.textContent = "Add your first application to get started.";
+    heroSummary.textContent = "No applications yet.";
     return;
   }
   function count(status) {
@@ -197,6 +198,7 @@ form.addEventListener("submit", async function (event) {
     dateApplied: dateInput.value,
     status: statusInput.value,
     notes: notesInput.value.trim(),
+    recruiterEmail: recruiterInput.value.trim(),
   };
 
   submitButton.disabled = true; // prevent double-clicks while saving
@@ -228,11 +230,16 @@ function startEditing(id) {
   dateInput.value = job.dateApplied || "";
   statusInput.value = job.status;
   notesInput.value = job.notes || "";
+  recruiterInput.value = job.recruiterEmail || "";
 
   formTitle.textContent = "Edit job";
   submitButton.textContent = "Save changes";
-  cancelButton.hidden = false;
+  openForm();
+}
 
+// The form stays hidden until you click "+ Add job" or "Edit".
+function openForm() {
+  formCard.hidden = false;
   formCard.scrollIntoView({ behavior: "smooth" });
   companyInput.focus();
 }
@@ -242,11 +249,15 @@ function resetForm() {
   editingId = null;
   formTitle.textContent = "Add a job";
   submitButton.textContent = "Add job";
-  cancelButton.hidden = true;
+  formCard.hidden = true;
   setTodayAsDefaultDate();
 }
 
 cancelButton.addEventListener("click", resetForm);
+document.getElementById("add-job-button").addEventListener("click", function () {
+  resetForm();
+  openForm();
+});
 
 
 // ---------- 6. Deleting ----------

@@ -8,11 +8,11 @@
    ========================================================= */
 
 async function api(method, url, body) {
-  const options = {
-    method: method,
-    headers: { "Content-Type": "application/json" },
-  };
-  if (body !== undefined) {
+  const options = { method: method, headers: {} };
+  if (body instanceof FormData) {
+    options.body = body; // a file upload: the browser sets the headers itself
+  } else if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body); // turn the JS object into JSON text
   }
 

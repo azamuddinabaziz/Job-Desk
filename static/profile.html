@@ -20,6 +20,7 @@
         <a href="/">Tracker</a>
         <a href="/search">Job Search</a>
         <a href="/resume" class="active">Resume</a>
+        <a href="/apply">Apply</a>
         <a href="/dashboard">Dashboard</a>
       </nav>
     </div>
@@ -28,7 +29,6 @@
   <section class="hero">
     <p class="eyebrow">Master profile</p>
     <h1>Everything true.<br>In one place.</h1>
-    <p class="lead">The only source your tailored resumes can use.</p>
   </section>
 
   <main>
@@ -46,14 +46,12 @@
 
       <section class="card">
         <h2>Summary</h2>
-        <p class="manual-note">Your general summary. Tailored resumes rewrite it for each job, using only true facts.</p>
         <textarea id="p-summary" rows="5"></textarea>
       </section>
 
       <!-- Each list below is filled in by profile.js from a <template> -->
       <section class="card">
         <h2>Experience</h2>
-        <p class="manual-note">Put every achievement here, even ones that don't fit on one page. One per line.</p>
         <div id="roles"></div>
         <button type="button" class="btn-link" data-add="roles">+ Add a role</button>
       </section>
@@ -72,17 +70,13 @@
 
       <section class="card">
         <h2>Skills</h2>
-        <p class="manual-note">One group per row, items separated by commas.</p>
         <div id="skills"></div>
         <button type="button" class="btn-link" data-add="skills">+ Add a skill group</button>
       </section>
 
       <section class="card">
-        <h2>Other true facts</h2>
-        <p class="manual-note">
-          Certifications, exams passed, awards, volunteering, things you can do that
-          aren't on your resume. One per line. The tailor may use these too.
-        </p>
+        <h2>Other</h2>
+        <p class="manual-note">Certifications, awards, volunteering. One per line.</p>
         <textarea id="p-extras" rows="5"></textarea>
       </section>
 
@@ -92,8 +86,6 @@
       </div>
     </form>
   </main>
-
-  <footer>Job Desk · Personal job tracker</footer>
 
   <!-- Templates: blueprints for one block, copied by profile.js -->
   <template id="tpl-roles">
@@ -106,7 +98,7 @@
           <label>Start <input type="text" data-field="start" placeholder="e.g. August 2024"></label>
           <label>End <input type="text" data-field="end" placeholder="e.g. June 2026"></label>
         </div>
-        <label class="full-width">Achievements and duties (one per line)
+        <label class="full-width">Achievements (one per line)
           <textarea data-field="bullets" rows="6"></textarea></label>
       </div>
       <button type="button" class="btn-link danger-link" data-remove>Remove role</button>
@@ -120,7 +112,7 @@
         <label>School <input type="text" data-field="school"></label>
         <label>Start <input type="text" data-field="start"></label>
         <label>End <input type="text" data-field="end"></label>
-        <label class="full-width">Details: grades, awards (one per line)
+        <label class="full-width">Details (one per line)
           <textarea data-field="details" rows="3"></textarea></label>
       </div>
       <button type="button" class="btn-link danger-link" data-remove>Remove</button>

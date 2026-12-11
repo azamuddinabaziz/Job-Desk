@@ -25,6 +25,7 @@
         <a href="/" class="active">Tracker</a>
         <a href="/search">Job Search</a>
         <a href="/resume">Resume</a>
+        <a href="/apply">Apply</a>
         <a href="/dashboard">Dashboard</a>
       </nav>
     </div>
@@ -37,7 +38,7 @@
     <!-- app.js fills this in, e.g. "5 jobs · 3 applied · 1 interview" -->
     <p class="lead" id="hero-summary">&nbsp;</p>
     <div class="hero-actions">
-      <a class="btn btn-primary" href="#job-form-card">Add a job</a>
+      <button type="button" class="btn btn-primary" id="add-job-button">+ Add job</button>
       <a class="btn-link" href="/search">Find new jobs ›</a>
     </div>
   </section>
@@ -78,11 +79,11 @@
       </div>
 
       <!-- Shown when there are no jobs to display -->
-      <p id="empty-message" class="empty">No jobs yet. Add your first one below.</p>
+      <p id="empty-message" class="empty">No jobs yet.</p>
     </section>
 
     <!-- ===== SECTION 2: The form for adding / editing a job ===== -->
-    <section class="card" id="job-form-card">
+    <section class="card" id="job-form-card" hidden>
       <!-- This heading changes to "Edit job" when editing (done in app.js) -->
       <h2 id="form-title">Add a job</h2>
 
@@ -119,6 +120,11 @@
             </select>
           </label>
 
+          <label>
+            Recruiter email
+            <input type="email" id="recruiter-email" placeholder="e.g. hr@company.com">
+          </label>
+
           <label class="full-width">
             Notes
             <textarea id="notes" rows="3" placeholder="Anything to remember…"></textarea>
@@ -127,15 +133,12 @@
 
         <div class="form-buttons">
           <button type="submit" id="submit-button" class="btn btn-primary">Add job</button>
-          <!-- Cancel is hidden until you start editing a job -->
-          <button type="button" id="cancel-button" class="btn-link" hidden>Cancel</button>
+          <button type="button" id="cancel-button" class="btn-link">Cancel</button>
         </div>
       </form>
     </section>
 
   </main>
-
-  <footer>Job Desk · Personal job tracker</footer>
 
   <!-- ===== Job details panel (opens over the page) =====
        <dialog> is a built-in pop-up window. job-details.js fills it in. -->
@@ -150,7 +153,6 @@
 
     <section class="dialog-section">
       <h3>Job description</h3>
-      <p class="manual-note">Your own copy, so you still have it if the company takes the posting down.</p>
       <textarea id="dialog-description" rows="10" placeholder="Paste the job description here…"></textarea>
       <div class="form-buttons">
         <button type="button" class="btn btn-small" id="dialog-save-description">Save description</button>
@@ -167,7 +169,7 @@
           <div class="form-grid">
             <label>Date and time
               <input type="datetime-local" id="interview-start" required></label>
-            <label>Length (minutes)
+            <label>Minutes
               <input type="number" id="interview-duration" value="60" min="5" max="600"></label>
             <label>Type
               <input type="text" id="interview-kind" placeholder="e.g. Phone screen, 1st interview"></label>
@@ -186,9 +188,13 @@
     </section>
 
     <section class="dialog-section">
-      <h3>Resumes for this job</h3>
+      <h3>Resumes &amp; cover letters</h3>
       <ul class="interview-list" id="dialog-resumes"></ul>
-      <a class="btn-link" id="dialog-tailor-link" href="/resume">Tailor a resume for this job ›</a>
+      <div class="dialog-links">
+        <a class="btn-link" id="dialog-tailor-link" href="/resume">Tailor resume ›</a>
+        <a class="btn-link" id="dialog-cover-link" href="/resume?kind=cover">Cover letter ›</a>
+        <a class="btn btn-small btn-primary" id="dialog-apply-link" href="/apply">Email application</a>
+      </div>
     </section>
   </dialog>
 
