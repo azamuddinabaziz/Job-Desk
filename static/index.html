@@ -66,6 +66,7 @@
         <table>
           <thead>
             <tr>
+              <th class="select-col"></th>
               <th>Company &amp; role</th>
               <th>Applied</th>
               <th>Status</th>
@@ -76,6 +77,13 @@
           <!-- JavaScript fills this tbody with one row per job -->
           <tbody id="job-list"></tbody>
         </table>
+      </div>
+
+      <!-- Appears when you tick jobs: prepare all their applications at once -->
+      <div class="select-bar" id="select-bar" hidden>
+        <span id="select-count"></span>
+        <button type="button" class="btn-link" id="select-clear">Clear</button>
+        <button type="button" class="btn btn-primary btn-small" id="batch-button">Prepare applications ›</button>
       </div>
 
       <!-- Shown when there are no jobs to display -->

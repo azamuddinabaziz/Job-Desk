@@ -15,6 +15,7 @@ const SYSTEM_NAMES = {
   successfactors: "SuccessFactors",
   greenhouse: "Greenhouse",
   lever: "Lever",
+  hiredly: "Hiredly",
   manual: "Manual",
 };
 
@@ -239,6 +240,7 @@ function renderFoundJobs() {
 
     const meta = [job.company, job.location || "Location not given"];
     if (job.postedDate) meta.push("posted " + job.postedDate);
+    if (job.via) meta.push("via " + job.via.split(" · ")[0]); // e.g. "via Hiredly"
     body.appendChild(el("div", "found-meta", meta.join(" · ")));
 
     // "Why this score?" - expandable list of reasons

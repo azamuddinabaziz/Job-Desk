@@ -80,6 +80,11 @@ def apply_page():
     return send_from_directory(app.static_folder, "apply.html")
 
 
+@app.route("/batch")
+def batch_page():
+    return send_from_directory(app.static_folder, "batch.html")
+
+
 # ---------------------------------------------------------------------------
 # Checking incoming data
 # ---------------------------------------------------------------------------
@@ -386,8 +391,9 @@ def save_found_job(found_id):
         "link": found["url"] if found["url"].startswith(("http://", "https://")) else "",
         "dateApplied": "",
         "status": "Saved",
-        "notes": "Found on %s careers site. Location: %s. Match score: %d."
-                 % (found["company"], found["location"] or "not given", found["score"]),
+        "notes": "Found on %s. Location: %s. Match score: %d."
+                 % (found["via"] or found["company"] + " careers site",
+                    found["location"] or "not given", found["score"]),
     })
     db.set_found_job_state(found_id, "saved", tracker_job["id"])
     return jsonify({"trackerJob": tracker_job})
@@ -939,6 +945,89 @@ def send_application(job_id):
     names = [name for name, _, _ in attachments]
     db.log_email(job_id, to_addr, subject, "draft" if mode == "draft" else "sent", names)
     return jsonify({"job": updated, "attachments": names, "emails": db.list_emails(job_id)})
+
+
+# ---------------------------------------------------------------------------
+# Batch: prepare several applications from one Claude reply
+# ---------------------------------------------------------------------------
+
+def batch_jobs(data):
+    """The tracker jobs for a batch, checked. Returns (jobs, problem)."""
+    ids = data.get("jobIds")
+    if not isinstance(ids, list) or not ids:
+        return None, "Choose at least one job."
+    if len(ids) > tailor.BATCH_MAX_JOBS:
+        return None, "Up to %d jobs at a time." % tailor.BATCH_MAX_JOBS
+    jobs = []
+    for job_id in ids:
+        try:
+            job = db.get_job(int(job_id))
+        except (TypeError, ValueError):
+            job = None
+        if job is None:
+            return None, "One of the jobs no longer exists. Go back to the Tracker."
+        if len(job["description"]) < 50:
+            return None, ("%s · %s has no description saved. Add it in Details first."
+                          % (job["company"], job["role"]))
+        jobs.append(job)
+    return jobs, None
+
+
+@app.post("/api/batch/prompt")
+def batch_prompt():
+    jobs, problem = batch_jobs(request.get_json(silent=True) or {})
+    if problem:
+        return error(problem)
+    profile = get_profile()
+    if not profile["roles"]:
+        return error("Fill in your master profile first (at least one role).")
+    return jsonify({"prompt": tailor.build_batch_prompt(profile, jobs)})
+
+
+@app.post("/api/batch/prepare")
+def batch_prepare():
+    """Fact-check the reply, then save a resume and cover letter for each
+    job. Only lines that passed every check are used; anything flagged is
+    left out (open it on the Resume page to review those lines)."""
+    data = request.get_json(silent=True) or {}
+    jobs, problem = batch_jobs(data)
+    if problem:
+        return error(problem)
+    profile = get_profile()
+    try:
+        results = tailor.check_batch_reply(profile, jobs, data.get("reply", ""))
+    except ValueError as e:
+        return error(str(e))
+
+    today = date.today()
+    label = today.strftime("%-d %b %Y")
+    prepared = []
+    for job, result in zip(jobs, results):
+        subject, body = default_email(job, profile)
+        item = {"job": job, "subject": subject, "body": body, "error": result.get("error", "")}
+        if not item["error"]:
+            resume_check, letter_check = result["resume"], result["coverLetter"]
+            if not any(l["include"] for l in resume_check["lines"]):
+                item["error"] = "No resume lines passed the fact-check for this job."
+            else:
+                resume = db.create_resume(
+                    job["id"], "%s · %s" % (job["company"], label),
+                    tailor.build_resume(profile, resume_check["lines"]),
+                    {"lines": resume_check["lines"], "gaps": resume_check["gaps"],
+                     "matches": resume_check["matches"]})
+                item["resume"] = {"id": resume["id"], "counts": resume_check["counts"]}
+                item["gaps"] = resume_check["gaps"]
+                if any(l["include"] for l in letter_check["lines"]):
+                    letter = db.create_cover_letter(
+                        job["id"], "%s · Cover letter · %s" % (job["company"], label),
+                        tailor.build_cover_letter(profile, letter_check["lines"], job["company"],
+                                                  job["role"], today.strftime("%-d %B %Y")),
+                        {"lines": letter_check["lines"], "gaps": letter_check["gaps"]})
+                    item["coverLetter"] = {"id": letter["id"], "counts": letter_check["counts"]}
+                else:
+                    item["coverLetter"] = None
+        prepared.append(item)
+    return jsonify({"jobs": prepared})
 
 
 @app.post("/api/jobs/<int:job_id>/mark-applied")

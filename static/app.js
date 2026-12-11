@@ -53,8 +53,33 @@ async function loadJobs() {
 
 // ---------- 4. Showing jobs on the page ----------
 
+// Jobs ticked for batch applying (by id)
+const selectedIds = new Set();
+const BATCH_MAX = 5;
+
+function renderSelectBar() {
+  // Forget ticks on jobs that were deleted
+  selectedIds.forEach(function (id) {
+    if (!jobs.some(function (j) { return j.id === id; })) selectedIds.delete(id);
+  });
+  document.getElementById("select-bar").hidden = selectedIds.size === 0;
+  document.getElementById("select-count").textContent =
+    selectedIds.size + " selected" + (selectedIds.size > BATCH_MAX ? " (max " + BATCH_MAX + ")" : "");
+  document.getElementById("batch-button").disabled = selectedIds.size > BATCH_MAX;
+}
+
+document.getElementById("select-clear").addEventListener("click", function () {
+  selectedIds.clear();
+  renderJobs();
+});
+
+document.getElementById("batch-button").addEventListener("click", function () {
+  location.href = "/batch?jobs=" + Array.from(selectedIds).join(",");
+});
+
 function renderJobs() {
   jobList.innerHTML = ""; // clear old rows
+  renderSelectBar();
 
   renderSummary();
 
@@ -65,6 +90,20 @@ function renderJobs() {
 
   visibleJobs.forEach(function (job) {
     const row = document.createElement("tr");
+
+    // Tick box for batch applying
+    const selectCell = document.createElement("td");
+    selectCell.className = "select-col";
+    const tick = document.createElement("input");
+    tick.type = "checkbox";
+    tick.checked = selectedIds.has(job.id);
+    tick.title = "Select for batch applying";
+    tick.addEventListener("change", function () {
+      if (tick.checked) selectedIds.add(job.id); else selectedIds.delete(job.id);
+      renderSelectBar();
+    });
+    selectCell.appendChild(tick);
+    row.appendChild(selectCell);
 
     // Company name (clickable if a job link was given), role underneath
     const companyCell = document.createElement("td");

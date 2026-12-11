@@ -42,7 +42,7 @@ TIMEOUT_SECONDS = 25
 PAGE_DELAY_SECONDS = 1.0  # pause between pages, to be polite
 MAX_PAGES = 20            # safety cap per company per check
 
-SOURCE_TYPES = ["oracle", "successfactors", "greenhouse", "lever", "manual"]
+SOURCE_TYPES = ["oracle", "successfactors", "greenhouse", "lever", "hiredly", "manual"]
 
 
 class SourceError(Exception):
@@ -450,11 +450,73 @@ def describe_lever(careers_url, job_url, external_id):
     return "\n\n".join(p.strip() for p in parts if p and p.strip())
 
 
+# ---------------------------------------------------------------------------
+# Hiredly (Malaysian job site). Its robots.txt allows reading job lists,
+# and each page carries the jobs as data (Next.js "__NEXT_DATA__").
+# Careers URL: any Hiredly job list, e.g.
+#   https://my.hiredly.com/jobs-in-financial-services-banking/in-kuala-lumpur
+# Unlike a company's own site, every job here can be from a different
+# employer, so each job also carries "employer".
+# ---------------------------------------------------------------------------
+
+HIREDLY_MAX_PAGES = 5  # 30 jobs a page; newest first, so 150 is plenty
+
+
+def hiredly_page_data(url):
+    html = fetch_text(url)
+    match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    if not match:
+        raise SourceError("Couldn't read this Hiredly page. Use a Hiredly job list link.")
+    try:
+        return json.loads(match.group(1))["props"]["pageProps"]
+    except (ValueError, KeyError):
+        raise SourceError("Couldn't read this Hiredly page. Use a Hiredly job list link.")
+
+
+def fetch_hiredly(careers_url):
+    parts = urlparse(careers_url)
+    if not parts.netloc.endswith("hiredly.com"):
+        raise SourceError("Hiredly links look like https://my.hiredly.com/jobs-in-...")
+    base = "%s://%s%s" % (parts.scheme or "https", parts.netloc, parts.path)
+
+    jobs, seen = [], set()
+    for page in range(1, HIREDLY_MAX_PAGES + 1):
+        if page > 1:
+            time.sleep(PAGE_DELAY_SECONDS)
+        data = hiredly_page_data(base + ("?page=%d" % page if page > 1 else ""))
+        listed = data.get("jobs") or []
+        fresh = [j for j in listed if j.get("id") and j["id"] not in seen]
+        if not fresh:
+            break
+        for job in fresh:
+            seen.add(job["id"])
+            skills = ", ".join(s.get("name", "") for s in job.get("skills") or [] if s.get("name"))
+            summary = clean_text((job.get("gptSummary") or "").replace("•", " "))
+            jobs.append({
+                "externalId": job["id"],
+                "title": clean_text(job.get("title")),
+                "employer": clean_text((job.get("company") or {}).get("name")),
+                "location": clean_text(job.get("stateRegion") or job.get("location")),
+                "postedDate": (job.get("activeAt") or "")[:10],
+                "url": "https://my.hiredly.com/jobs/" + job.get("slug", ""),
+                "description": (summary + (" Skills: " + skills if skills else "")).strip(),
+            })
+    return jobs
+
+
+def describe_hiredly(careers_url, job_url, external_id):
+    job = (hiredly_page_data(job_url).get("job") or {})
+    parts = [html_to_text(job.get(key) or "") for key in ("description", "requirements")
+             if isinstance(job.get(key), str)]
+    return "\n\n".join(p for p in parts if p)
+
+
 DESCRIBERS = {
     "oracle": describe_oracle,
     "successfactors": describe_successfactors,
     "greenhouse": describe_greenhouse,
     "lever": describe_lever,
+    "hiredly": describe_hiredly,
 }
 
 
@@ -474,6 +536,7 @@ FETCHERS = {
     "successfactors": fetch_successfactors,
     "greenhouse": fetch_greenhouse,
     "lever": fetch_lever,
+    "hiredly": fetch_hiredly,
 }
 
 
@@ -499,6 +562,8 @@ def detect_source(careers_url):
         return "greenhouse"
     if "lever.co" in host:
         return "lever"
+    if host.endswith("hiredly.com"):
+        return "hiredly"
     try:
         fetch_successfactors(careers_url)
         return "successfactors"

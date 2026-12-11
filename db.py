@@ -190,6 +190,8 @@ def init_db():
             )
             """
         )
+        # Added later: the employer, for job sites listing many companies
+        add_column_if_missing(conn, "found_jobs", "employer", "TEXT NOT NULL DEFAULT ''")
 
         # Small key -> value store for settings (e.g. your search preferences)
         conn.execute(
@@ -212,6 +214,12 @@ STARTER_COMPANIES = [
     ("CIMB", "oracle",
      "https://ejox.fa.ap1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs"),
     ("Bank Islam", "successfactors", "https://careers.bankislam.com.my"),
+    ("Hiredly · Banking & Financial Services (KL)", "hiredly",
+     "https://my.hiredly.com/jobs-in-financial-services-banking/in-kuala-lumpur"),
+    ("Hiredly · Banking & Financial Services (Selangor)", "hiredly",
+     "https://my.hiredly.com/jobs-in-financial-services-banking/in-selangor"),
+    ("Hiredly · Corporate Finance & Investment (KL)", "hiredly",
+     "https://my.hiredly.com/jobs-in-accounting-finance/corporate-finance-investment/in-kuala-lumpur"),
     ("Khazanah Nasional", "successfactors", "https://career.khazanah.com.my"),
     ("Public Bank", "manual", "https://www.publicbank.com.my/careers"),
     ("RHB", "manual", "https://www.rhbgroup.com/careers/index.html"),
@@ -671,7 +679,10 @@ def row_to_found_job(row):
     return {
         "id": row["id"],
         "companyId": row["company_id"],
-        "company": row["company_name"],
+        # Job sites (e.g. Hiredly) list many employers: show the employer,
+        # and say which site it came from.
+        "company": row["employer"] or row["company_name"],
+        "via": row["company_name"] if row["employer"] else "",
         "title": row["title"],
         "location": row["location"],
         "postedDate": row["posted_date"],
@@ -700,12 +711,13 @@ def save_found_jobs(company_id, jobs, score_fn):
         for job in jobs:
             score, reasons = score_fn(job)
             values = (job["title"], job["location"], job["postedDate"], job["url"],
-                      job["description"], score, json.dumps(reasons), timestamp)
+                      job["description"], job.get("employer", ""), score,
+                      json.dumps(reasons), timestamp)
             cursor = conn.execute(
                 """
                 UPDATE found_jobs
                    SET title = ?, location = ?, posted_date = ?, url = ?, description = ?,
-                       score = ?, reasons = ?, last_seen = ?, still_listed = 1
+                       employer = ?, score = ?, reasons = ?, last_seen = ?, still_listed = 1
                  WHERE company_id = ? AND external_id = ?
                 """,
                 values + (company_id, job["externalId"]),
@@ -714,9 +726,9 @@ def save_found_jobs(company_id, jobs, score_fn):
                 conn.execute(
                     """
                     INSERT INTO found_jobs (title, location, posted_date, url, description,
-                                            score, reasons, last_seen, first_seen,
+                                            employer, score, reasons, last_seen, first_seen,
                                             company_id, external_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     values + (timestamp, company_id, job["externalId"]),
                 )

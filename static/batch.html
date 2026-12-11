@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Batch apply · Job Desk</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="theme-color" content="#000000">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Job Desk</a>
+      <nav class="nav">
+        <a href="/">Tracker</a>
+        <a href="/search">Job Search</a>
+        <a href="/resume">Resume</a>
+        <a href="/apply">Apply</a>
+        <a href="/dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow">Batch apply</p>
+    <h1>Several jobs.<br>One review.</h1>
+  </section>
+
+  <main>
+    <!-- ===== Step 1: the jobs ===== -->
+    <section class="card step">
+      <div class="step-number">1</div>
+      <h2>Jobs</h2>
+      <ul class="follow-up-list" id="batch-jobs"></ul>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="make-prompt">Create prompt</button>
+        <a class="btn-link" href="/">‹ Change jobs</a>
+      </div>
+    </section>
+
+    <!-- ===== Step 2: copy ===== -->
+    <section class="card step" id="step-prompt" hidden>
+      <div class="step-number">2</div>
+      <h2>Copy prompt</h2>
+      <p class="manual-note">Paste into a new Claude chat. One prompt covers every job.</p>
+      <textarea id="prompt" rows="8" readonly></textarea>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="copy-prompt">Copy prompt</button>
+        <a class="btn-link" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Open Claude ›</a>
+        <span class="saved-note" id="copied-note" hidden>Copied</span>
+      </div>
+    </section>
+
+    <!-- ===== Step 3: paste ===== -->
+    <section class="card step" id="step-reply" hidden>
+      <div class="step-number">3</div>
+      <h2>Paste Claude's reply</h2>
+      <textarea id="reply" rows="8" placeholder="Paste the full reply…"></textarea>
+      <div class="form-buttons">
+        <button type="button" class="btn btn-primary" id="prepare">Prepare applications</button>
+        <span class="saved-note" id="preparing" hidden>Fact-checking…</span>
+      </div>
+    </section>
+
+    <!-- ===== Step 4: review and send ===== -->
+    <section class="card step" id="step-review" hidden>
+      <div class="step-number">4</div>
+      <h2>Review</h2>
+      <p class="manual-note">Only lines that passed the fact-check are used. Open each resume and letter, then tick "Approve".</p>
+      <p class="error-banner" id="gmail-warning" hidden>
+        Gmail not connected. <a href="/apply">Connect it on the Apply page ›</a>
+      </p>
+      <div id="review-list"></div>
+
+      <div class="send-bar">
+        <button type="button" class="btn btn-primary" id="send-approved">Send approved</button>
+        <button type="button" class="btn" id="draft-approved">Save approved as drafts</button>
+        <span class="saved-note" id="sending" hidden></span>
+      </div>
+    </section>
+  </main>
+
+  <script src="/api.js"></script>
+  <script src="/batch.js"></script>
+</body>
+</html>

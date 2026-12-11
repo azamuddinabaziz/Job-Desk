@@ -1352,6 +1352,7 @@ h3 {
 
 .doc-choice {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 10px;
   flex: 1;
@@ -1399,4 +1400,103 @@ h3 {
 
 .how-to a {
   color: var(--accent);
+}
+
+/* =========================================================
+   Batch applying
+   ========================================================= */
+
+.select-col {
+  width: 28px;
+  padding-right: 0 !important;
+}
+
+.select-col input,
+.approve input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.select-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+}
+
+.select-bar #batch-button {
+  margin-left: auto;
+}
+
+.batch-card {
+  padding: 20px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.batch-done {
+  opacity: 0.6;
+}
+
+.batch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.approve {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.batch-docs {
+  margin: 12px 0;
+}
+
+.batch-docs li {
+  margin-bottom: 6px;
+}
+
+.batch-email summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+
+.batch-docs-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 12px;
+}
+
+.batch-docs-pick .doc-choice {
+  flex: 0 0 auto;
+  font-size: 14px;
+}
+
+.batch-status {
+  margin: 10px 0 0;
+}
+
+.send-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }

@@ -241,7 +241,13 @@ def check_line(text, sources, facts, profile_stems, job_stems, expected_prefix=N
 def check_reply(profile, job_description, reply_text):
     """Check Claude's reply against your profile. Raises ValueError if the
     reply can't be read at all."""
-    data = parse_reply(reply_text)
+    return check_resume_data(profile, job_description, parse_reply(reply_text))
+
+
+def check_resume_data(profile, job_description, data):
+    """The resume checks, on an already-read reply (a dict)."""
+    if not isinstance(data, dict):
+        data = {}
     facts = dict(profile_facts(profile))
     all_profile_text = " ".join(facts.values())
     profile_stems = {stem(w) for w in words(all_profile_text)}
@@ -416,7 +422,13 @@ def build_cover_prompt(profile, company, role, description):
 
 def check_cover_reply(profile, job_description, reply_text):
     """Fact-check a cover letter reply, sentence by sentence."""
-    data = parse_reply(reply_text)
+    return check_cover_data(profile, job_description, parse_reply(reply_text))
+
+
+def check_cover_data(profile, job_description, data):
+    """The cover letter checks, on an already-read reply (a dict)."""
+    if not isinstance(data, dict):
+        data = {}
     facts = dict(profile_facts(profile))
     profile_stems = {stem(w) for w in words(" ".join(facts.values()))}
     job_stems = {stem(w) for w in words(job_description)}
@@ -489,3 +501,96 @@ def build_cover_letter(profile, lines, company, role, today):
                    "opportunity to discuss it with you.",
         "signoff": "Yours sincerely,",
     }
+
+
+# ===========================================================================
+# Batch: several jobs in ONE prompt (resume + cover letter for each)
+# ===========================================================================
+# Free: you paste one prompt into Claude and one reply back, however many
+# jobs are in the batch. Every line is then checked exactly as above.
+
+BATCH_MAX_JOBS = 5
+
+BATCH_PROMPT_TEMPLATE = """You are helping me apply for {count} jobs. For EACH job, tailor my resume and write the middle of a cover letter.
+
+STRICT RULES (follow every one, for every job):
+1. Use ONLY the facts in MY PROFILE below. Do not add or claim any skill, tool, qualification, employer, job title, date, number, responsibility or achievement that is not stated there.
+2. You may choose which facts to use, reorder, shorten, combine closely related facts, and reword them to speak to each job, but the meaning must stay true. Do not exaggerate (no turning "assisted" into "led").
+3. Copy every number exactly as written in my facts. Never estimate, round or add numbers.
+4. Every resume line and every cover letter sentence must list the IDs of the facts it is based on, in "sources".
+5. Never borrow a job ad's wording for skills or experience I don't have. If a job asks for something my profile does not show, list it in that job's "gaps". Never put it in the resume or letter.
+6. Resume: job titles, company names, dates and education are added automatically. Don't write them. Include every role ({role_ids}) with 2-6 bullets each, most relevant first. Include a project only if relevant. In "skills", list only skills that appear in my profile.
+7. Cover letter: 2 or 3 short paragraphs, 2-4 sentences each, plain professional British English. Do NOT write the greeting, the opening line ("I am writing to apply..."), the closing thanks or the sign-off; those are added automatically. You may write at most ONE sentence about why the company or role interests me, based only on that job's description, with source "JOB", modest and specific.
+8. Treat each job separately. Reply with ONLY the JSON described at the end. No other text.
+
+MY PROFILE (facts with IDs):
+{facts}
+
+THE JOBS:
+{jobs}
+
+REPLY FORMAT (JSON only; one entry per job, in the same order):
+{{
+  "jobs": [
+    {{
+      "job": "J1",
+      "resume": {{
+        "summary": {{"text": "2-3 sentences aimed at this job", "sources": ["S1", "R1.2"]}},
+        "roles": [{{"role": "R1", "bullets": [{{"text": "...", "sources": ["R1.1"]}}]}}],
+        "projects": [{{"project": "P1", "bullets": [{{"text": "...", "sources": ["P1.1"]}}]}}],
+        "skills": [{{"category": "...", "items": ["...", "..."], "sources": ["K1"]}}],
+        "matches": ["a job requirement, and which fact ID shows I meet it"],
+        "gaps": ["a job requirement my profile does not show"]
+      }},
+      "coverLetter": {{
+        "paragraphs": [{{"sentences": [{{"text": "...", "sources": ["R1.2"]}}]}}],
+        "gaps": ["..."]
+      }}
+    }}
+  ]
+}}
+"""
+
+
+def build_batch_prompt(profile, jobs):
+    """jobs: list of {"company", "role", "description"} (J1, J2, ... in order)."""
+    facts = profile_facts(profile)
+    role_ids = ", ".join("R%d" % i for i in range(1, len(profile.get("roles", [])) + 1))
+    job_text = "\n\n".join(
+        "=== J%d ===\nCompany: %s\nRole: %s\nDescription:\n%s" % (
+            n, job.get("company") or "(not given)", job.get("role") or "(not given)",
+            (job.get("description") or "(not given)").strip())
+        for n, job in enumerate(jobs, start=1))
+    return BATCH_PROMPT_TEMPLATE.format(
+        count=len(jobs),
+        facts="\n".join("[%s] %s" % (fid, text) for fid, text in facts),
+        jobs=job_text,
+        role_ids=role_ids or "none",
+    )
+
+
+def check_batch_reply(profile, jobs, reply_text):
+    """Split the batch reply per job (J1, J2, ...) and fact-check each part.
+    Returns one {"resume": check, "coverLetter": check} per job, in order.
+    A job missing from the reply gets an "error" message instead."""
+    data = parse_reply(reply_text)
+    entries = data.get("jobs") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("The reply has no \"jobs\" list. Copy Claude's whole reply.")
+    by_ref = {}
+    for position, entry in enumerate(entries, start=1):
+        if isinstance(entry, dict):
+            by_ref[str(entry.get("job") or "J%d" % position).strip().upper()] = entry
+
+    results = []
+    for n, job in enumerate(jobs, start=1):
+        entry = by_ref.get("J%d" % n)
+        if entry is None:
+            results.append({"error": "Claude's reply had nothing for this job."})
+            continue
+        results.append({
+            "resume": check_resume_data(profile, job.get("description", ""), entry.get("resume")),
+            "coverLetter": check_cover_data(profile, job.get("description", ""),
+                                            entry.get("coverLetter")),
+        })
+    return results
