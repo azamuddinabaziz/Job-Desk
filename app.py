@@ -17,7 +17,7 @@ import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from flask import Flask, Response, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, redirect, request, send_from_directory
 
 import db
 import mailer
@@ -46,7 +46,8 @@ def tracker_page():
 
 @app.route("/dashboard")
 def dashboard_page():
-    return send_from_directory(app.static_folder, "dashboard.html")
+    # The dashboard is now the home page.
+    return redirect("/")
 
 
 @app.route("/search")

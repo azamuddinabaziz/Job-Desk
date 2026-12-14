@@ -25,8 +25,8 @@ const notesInput = document.getElementById("notes");
 const recruiterInput = document.getElementById("recruiter-email");
 
 const filterButtons = document.querySelectorAll("#filter button");
-const formCard = document.getElementById("job-form-card");
-const heroSummary = document.getElementById("hero-summary");
+const formCard = document.getElementById("job-form-card"); // a pop-up <dialog>
+const searchInput = document.getElementById("job-search");
 const jobList = document.getElementById("job-list");
 const jobCount = document.getElementById("job-count");
 const emptyMessage = document.getElementById("empty-message");
@@ -44,6 +44,7 @@ async function loadJobs() {
   try {
     jobs = await api("GET", "/api/jobs"); // the server already sorts newest first
     renderJobs();
+    renderSummary(); // dashboard cards follow your changes
   } catch (error) {
     emptyMessage.textContent = error.message;
     emptyMessage.hidden = false;
@@ -81,11 +82,14 @@ function renderJobs() {
   jobList.innerHTML = ""; // clear old rows
   renderSelectBar();
 
-  renderSummary();
 
-  // Apply the filter: keep only jobs whose status matches (or all of them)
+  // Apply the filter pills and the search box
+  const searchText = searchInput.value.trim().toLowerCase();
   const visibleJobs = jobs.filter(function (job) {
-    return selectedStatus === "All" || job.status === selectedStatus;
+    const matchesStatus = selectedStatus === "All" || job.status === selectedStatus;
+    const matchesSearch = !searchText ||
+      (job.company + " " + job.role + " " + (job.notes || "")).toLowerCase().includes(searchText);
+    return matchesStatus && matchesSearch;
   });
 
   visibleJobs.forEach(function (job) {
@@ -182,33 +186,20 @@ function renderJobs() {
     emptyMessage.textContent = "No jobs yet.";
     emptyMessage.hidden = false;
   } else if (visibleJobs.length === 0) {
-    emptyMessage.textContent = "No jobs with status \"" + selectedStatus + "\".";
+    emptyMessage.textContent = searchText ? "No applications match \"" + searchInput.value + "\"."
+      : "No jobs with status \"" + selectedStatus + "\".";
     emptyMessage.hidden = false;
   } else {
     emptyMessage.hidden = true;
   }
 }
 
-// The line under the big headline, e.g. "5 jobs · 3 applied · 1 interview"
+// After any change to your jobs, redraw the dashboard cards (home.js)
 function renderSummary() {
-  if (jobs.length === 0) {
-    heroSummary.textContent = "No applications yet.";
-    return;
-  }
-  function count(status) {
-    return jobs.filter(function (j) { return j.status === status; }).length;
-  }
-  function plural(n, word) {
-    return n + " " + word + (n === 1 ? "" : "s");
-  }
-  const parts = [plural(jobs.length, "job")];
-  const sent = jobs.length - count("Saved");
-  if (sent) parts.push(sent + " applied");
-  if (count("Interview")) parts.push(plural(count("Interview"), "interview"));
-  if (count("Offer")) parts.push(plural(count("Offer"), "offer"));
-  heroSummary.textContent = parts.join(" · ");
-  showNextInterview(); // adds "Next interview: …" (from job-details.js)
+  if (typeof refreshDashboard === "function") refreshDashboard();
 }
+
+searchInput.addEventListener("input", renderJobs);
 
 // Helper: a table cell with plain text. textContent (not innerHTML)
 // means anything the user typed is shown as text, never run as code.
@@ -277,9 +268,9 @@ function startEditing(id) {
 }
 
 // The form stays hidden until you click "+ Add job" or "Edit".
+// The form is a pop-up: it opens for "+ Add job" or "Edit"
 function openForm() {
-  formCard.hidden = false;
-  formCard.scrollIntoView({ behavior: "smooth" });
+  if (!formCard.open) formCard.showModal();
   companyInput.focus();
 }
 
@@ -288,7 +279,7 @@ function resetForm() {
   editingId = null;
   formTitle.textContent = "Add a job";
   submitButton.textContent = "Add job";
-  formCard.hidden = true;
+  if (formCard.open) formCard.close();
   setTodayAsDefaultDate();
 }
 

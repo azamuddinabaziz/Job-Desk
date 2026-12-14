@@ -156,18 +156,3 @@ async function loadDialogResumes() {
     list.appendChild(item);
   });
 }
-
-
-// ---------- "Next interview" under the headline ----------
-
-async function showNextInterview() {
-  try {
-    const upcoming = await api("GET", "/api/interviews?upcoming=1");
-    if (upcoming.length === 0) return;
-    const next = upcoming[0];
-    heroSummary.textContent += " · Next interview: " + next.company + ", " +
-      friendlyDateTime(next.startsAt);
-  } catch (error) {
-    // not important enough to show an error
-  }
-}

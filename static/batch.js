@@ -39,7 +39,7 @@ async function loadJobs() {
   const list = $("batch-jobs");
   list.innerHTML = "";
   if (jobs.length === 0) {
-    list.appendChild(makeEl("li", "", "No jobs chosen. Tick some on the Tracker first."));
+    list.appendChild(makeEl("li", "", "No jobs chosen. Tick some under Applications on the Dashboard first."));
     $("make-prompt").disabled = true;
     return;
   }

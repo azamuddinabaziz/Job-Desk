@@ -97,7 +97,7 @@ function onJobChange() {
   } else if (job && job.description) {
     note.textContent = "Description saved ✓";
   } else {
-    note.textContent = "No description saved. Add it in Tracker › Details, or paste one.";
+    note.textContent = "No description saved. Add it in Dashboard › Applications › Details, or paste one.";
   }
   // Starting over for a different job
   $("step-prompt").hidden = $("step-reply").hidden = $("step-review").hidden = true;

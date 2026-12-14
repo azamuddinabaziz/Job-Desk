@@ -1,155 +1,210 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Basic page settings -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Job Desk</title>
-
-  <!-- Connect our CSS file (the styling) -->
   <link rel="stylesheet" href="/style.css">
-  <!-- App icon and "install as app" details -->
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#eef1f6">
 </head>
 <body>
+<div class="app">
+  <aside class="rail" id="rail"></aside>
+  <div class="app-main">
+    <header class="appbar" id="appbar"></header>
 
-  <!-- Top bar: brand on the left, pages on the right.
-       "active" marks the page you're on. -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Job Desk</a>
-      <nav class="nav">
-        <a href="/" class="active">Tracker</a>
-        <a href="/search">Job Search</a>
-        <a href="/resume">Resume</a>
-        <a href="/apply">Apply</a>
-        <a href="/dashboard">Dashboard</a>
-      </nav>
+    <!-- Page heading + search -->
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Track your job search</p>
+        <h1>Job Desk Dashboard</h1>
+        <!-- home.js fills these in, e.g. "12 jobs" "5 applied" -->
+        <div class="stat-chips" id="stat-chips"></div>
+      </div>
+      <label class="search-box" aria-label="Search applications">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+        <input type="search" id="job-search" placeholder="Search your applications…">
+      </label>
     </div>
-  </header>
 
-  <!-- Big headline -->
-  <section class="hero">
-    <p class="eyebrow">Tracker</p>
-    <h1>Your job search.<br>Simply organised.</h1>
-    <!-- app.js fills this in, e.g. "5 jobs · 3 applied · 1 interview" -->
-    <p class="lead" id="hero-summary">&nbsp;</p>
-    <div class="hero-actions">
-      <button type="button" class="btn btn-primary" id="add-job-button">+ Add job</button>
-      <a class="btn-link" href="/search">Find new jobs ›</a>
-    </div>
-  </section>
+    <main class="wide">
+      <p id="error-message" class="error-banner" hidden></p>
 
-  <main>
-
-    <!-- ===== SECTION 1: The list of jobs + filter ===== -->
-    <section class="card">
-      <div class="list-header">
-        <h2>Applications <span id="job-count" class="count"></span></h2>
-
-        <!-- Filter pills. app.js reads data-status when one is clicked. -->
-        <div class="segmented" id="filter">
-          <button type="button" data-status="All" class="on">All</button>
-          <button type="button" data-status="Saved">Saved</button>
-          <button type="button" data-status="Applied">Applied</button>
-          <button type="button" data-status="Interview">Interview</button>
-          <button type="button" data-status="Offer">Offer</button>
-          <button type="button" data-status="Rejected">Rejected</button>
-        </div>
-      </div>
-
-      <!-- The table wrapper lets the table scroll sideways on small screens -->
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th class="select-col"></th>
-              <th>Company &amp; role</th>
-              <th>Applied</th>
-              <th>Status</th>
-              <th>Notes</th>
-              <th></th>
-            </tr>
-          </thead>
-          <!-- JavaScript fills this tbody with one row per job -->
-          <tbody id="job-list"></tbody>
-        </table>
-      </div>
-
-      <!-- Appears when you tick jobs: prepare all their applications at once -->
-      <div class="select-bar" id="select-bar" hidden>
-        <span id="select-count"></span>
-        <button type="button" class="btn-link" id="select-clear">Clear</button>
-        <button type="button" class="btn btn-primary btn-small" id="batch-button">Prepare applications ›</button>
-      </div>
-
-      <!-- Shown when there are no jobs to display -->
-      <p id="empty-message" class="empty">No jobs yet.</p>
-    </section>
-
-    <!-- ===== SECTION 2: The form for adding / editing a job ===== -->
-    <section class="card" id="job-form-card" hidden>
-      <!-- This heading changes to "Edit job" when editing (done in app.js) -->
-      <h2 id="form-title">Add a job</h2>
-
-      <form id="job-form">
-        <div class="form-grid">
-          <label>
-            Company
-            <input type="text" id="company" required placeholder="e.g. Maybank">
-          </label>
-
-          <label>
-            Role
-            <input type="text" id="role" required placeholder="e.g. Investment Analyst">
-          </label>
-
-          <label>
-            Job link
-            <input type="url" id="link" placeholder="https://…">
-          </label>
-
-          <label>
-            Date applied
-            <input type="date" id="date-applied">
-          </label>
-
-          <label>
-            Status
-            <select id="status">
-              <option value="Saved">Saved</option>
-              <option value="Applied">Applied</option>
-              <option value="Interview">Interview</option>
-              <option value="Offer">Offer</option>
-              <option value="Rejected">Rejected</option>
-            </select>
-          </label>
-
-          <label>
-            Recruiter email
-            <input type="email" id="recruiter-email" placeholder="e.g. hr@company.com">
-          </label>
-
-          <label class="full-width">
-            Notes
-            <textarea id="notes" rows="3" placeholder="Anything to remember…"></textarea>
-          </label>
+      <section class="dash-grid">
+        <!-- Best new jobs from Job Search -->
+        <div class="card a-matches">
+          <div class="card-head">
+            <h2>Top matches</h2>
+            <a class="icon-btn" href="/search" title="Open Job Search">↗</a>
+          </div>
+          <p class="card-note">New jobs scoring 50+. ✓ saves one to your applications.</p>
+          <div class="match-list" id="match-list"></div>
+          <a class="see-all" href="/search">See all in Job Search ›</a>
         </div>
 
-        <div class="form-buttons">
-          <button type="submit" id="submit-button" class="btn btn-primary">Add job</button>
-          <button type="button" id="cancel-button" class="btn-link">Cancel</button>
+        <!-- Donut: applications by status -->
+        <div class="card a-overview">
+          <div class="card-head">
+            <h2>Applications overview</h2>
+            <a class="icon-btn" href="#applications" title="Go to the list">↓</a>
+          </div>
+          <div class="donut-wrap">
+            <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Applications by status"></svg>
+            <div class="donut-center"><strong id="donut-total">0</strong><span>jobs</span></div>
+          </div>
+          <div class="legend" id="donut-legend"></div>
         </div>
-      </form>
-    </section>
 
-  </main>
+        <!-- Bars: applications per week -->
+        <div class="card a-weekly">
+          <div class="card-head">
+            <h2>Applications per week</h2>
+          </div>
+          <p class="wk-peak" id="wk-note"></p>
+          <div class="wk-chart" id="wk-chart"></div>
+          <div class="wk-labels" id="wk-labels"></div>
+          <details class="table-view">
+            <summary>Show as table</summary>
+            <table>
+              <thead><tr><th>Week starting</th><th>Applications</th></tr></thead>
+              <tbody id="wk-table"></tbody>
+            </table>
+          </details>
+        </div>
 
-  <!-- ===== Job details panel (opens over the page) =====
-       <dialog> is a built-in pop-up window. job-details.js fills it in. -->
+        <!-- Progress bars: skills employers ask for -->
+        <div class="card a-skills">
+          <div class="card-head">
+            <h2>Skills in demand</h2>
+            <a class="icon-btn" href="/profile" title="Edit your profile">↗</a>
+          </div>
+          <p class="card-note" id="skills-note"></p>
+          <div id="skills-list"></div>
+        </div>
+
+        <!-- Interviews + follow-ups -->
+        <div class="card a-side">
+          <section class="side-section">
+            <div class="card-head">
+              <h2>Interviews</h2>
+            </div>
+            <div class="mini-list" id="interview-list"></div>
+          </section>
+          <section class="side-section">
+            <div class="card-head">
+              <h2>Follow up</h2>
+            </div>
+            <div class="mini-list" id="follow-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===== Your applications (the tracker) ===== -->
+      <section class="card" id="applications">
+        <div class="list-header">
+          <h2>Applications <span id="job-count" class="count"></span></h2>
+          <div class="toolbar">
+            <div class="segmented" id="filter">
+              <button type="button" data-status="All" class="on">All</button>
+              <button type="button" data-status="Saved">Saved</button>
+              <button type="button" data-status="Applied">Applied</button>
+              <button type="button" data-status="Interview">Interview</button>
+              <button type="button" data-status="Offer">Offer</button>
+              <button type="button" data-status="Rejected">Rejected</button>
+            </div>
+            <button type="button" class="btn btn-primary" id="add-job-button">+ Add job</button>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th class="select-col"></th>
+                <th>Company &amp; role</th>
+                <th>Applied</th>
+                <th>Status</th>
+                <th>Notes</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="job-list"></tbody>
+          </table>
+        </div>
+
+        <!-- Appears when you tick jobs: prepare all their applications at once -->
+        <div class="select-bar" id="select-bar" hidden>
+          <span id="select-count"></span>
+          <button type="button" class="btn-link" id="select-clear">Clear</button>
+          <button type="button" class="btn btn-primary btn-small" id="batch-button">Prepare applications ›</button>
+        </div>
+
+        <p id="empty-message" class="empty">No jobs yet.</p>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ===== Add / edit a job (pop-up) ===== -->
+<dialog id="job-form-card" class="dialog">
+  <div class="dialog-head">
+    <h2 id="form-title">Add a job</h2>
+  </div>
+    <form id="job-form">
+      <div class="form-grid">
+        <label>
+          Company
+          <input type="text" id="company" required placeholder="e.g. Maybank">
+        </label>
+
+        <label>
+          Role
+          <input type="text" id="role" required placeholder="e.g. Investment Analyst">
+        </label>
+
+        <label>
+          Job link
+          <input type="url" id="link" placeholder="https://…">
+        </label>
+
+        <label>
+          Date applied
+          <input type="date" id="date-applied">
+        </label>
+
+        <label>
+          Status
+          <select id="status">
+            <option value="Saved">Saved</option>
+            <option value="Applied">Applied</option>
+            <option value="Interview">Interview</option>
+            <option value="Offer">Offer</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </label>
+
+        <label>
+          Recruiter email
+          <input type="email" id="recruiter-email" placeholder="e.g. hr@company.com">
+        </label>
+
+        <label class="full-width">
+          Notes
+          <textarea id="notes" rows="3" placeholder="Anything to remember…"></textarea>
+        </label>
+      </div>
+
+      <div class="form-buttons">
+        <button type="submit" id="submit-button" class="btn btn-primary">Add job</button>
+        <button type="button" id="cancel-button" class="btn-link">Cancel</button>
+      </div>
+    </form>
+</dialog>
+
+<!-- ===== Job details (pop-up) ===== -->
   <dialog id="job-dialog" class="dialog">
     <div class="dialog-head">
       <div>
@@ -206,10 +261,13 @@
     </section>
   </dialog>
 
-  <!-- Connect our JavaScript files (the logic). They go at the end so the
-       HTML above is already loaded when the scripts run. -->
-  <script src="/api.js"></script>
-  <script src="/app.js"></script>
-  <script src="/job-details.js"></script>
+
+<div class="tooltip" id="tooltip" hidden></div>
+
+<script src="/shell.js"></script>
+<script src="/api.js"></script>
+<script src="/app.js"></script>
+<script src="/job-details.js"></script>
+<script src="/home.js"></script>
 </body>
 </html>

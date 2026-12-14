@@ -9,34 +9,27 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#eef1f6">
 </head>
 <body>
-
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">Job Desk</a>
-      <nav class="nav">
-        <a href="/">Tracker</a>
-        <a href="/search">Job Search</a>
-        <a href="/resume" class="active">Resume</a>
-        <a href="/apply">Apply</a>
-        <a href="/dashboard">Dashboard</a>
-      </nav>
-    </div>
-  </header>
-
-  <section class="hero">
-    <p class="eyebrow">Resume</p>
-    <h1>Tailored to every job.<br>Never invented.</h1>
-    <div class="hero-actions">
+<div class="app">
+  <aside class="rail" id="rail"></aside>
+  <div class="app-main">
+    <header class="appbar" id="appbar"></header>
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Tailored to every job, never invented</p>
+        <h1>Resume &amp; cover letter</h1>
+      </div>
+      <div class="head-actions">
       <div class="segmented" id="kind-switch">
         <button type="button" data-kind="resume" class="on">Resume</button>
         <button type="button" data-kind="cover">Cover letter</button>
       </div>
       <a class="btn" href="/profile">Master profile</a>
+    
+      </div>
     </div>
-  </section>
 
   <main>
     <!-- Shown if the profile is still empty -->
@@ -125,6 +118,10 @@
     </section>
   </main>
 
+  </div>
+</div>
+
+  <script src="/shell.js"></script>
   <script src="/api.js"></script>
   <script src="/resume.js"></script>
 </body>
