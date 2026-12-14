@@ -19,7 +19,7 @@ const SYSTEM_NAMES = {
   manual: "Manual",
 };
 
-const PREF_KEYS = ["roleKeywords", "levelKeywords", "skillKeywords",
+const PREF_KEYS = ["roleKeywords", "levelKeywords", "skillKeywords", "seniorTitles",
                    "locations", "stretchKeywords", "excludeKeywords"];
 
 let companies = [];
@@ -314,6 +314,7 @@ async function loadPreferences() {
   PREF_KEYS.forEach(function (key) {
     document.getElementById("pref-" + key).value = (prefs[key] || []).join(", ");
   });
+  document.getElementById("pref-maxYears").value = prefs.maxYears;
 }
 
 document.getElementById("prefs-form").addEventListener("submit", async function (event) {
@@ -322,6 +323,7 @@ document.getElementById("prefs-form").addEventListener("submit", async function 
   PREF_KEYS.forEach(function (key) {
     prefs[key] = document.getElementById("pref-" + key).value.split(",");
   });
+  prefs.maxYears = document.getElementById("pref-maxYears").value;
   try {
     await api("PUT", "/api/preferences", prefs);
     await loadPreferences();

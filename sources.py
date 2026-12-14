@@ -500,6 +500,9 @@ def fetch_hiredly(careers_url):
                 "postedDate": (job.get("activeAt") or "")[:10],
                 "url": "https://my.hiredly.com/jobs/" + job.get("slug", ""),
                 "description": (summary + (" Skills: " + skills if skills else "")).strip(),
+                # Hiredly says how many years of experience each job needs
+                "minYears": job.get("minYearsExperience")
+                            if isinstance(job.get("minYearsExperience"), int) else None,
             })
     return jobs
 

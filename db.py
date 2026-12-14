@@ -192,6 +192,8 @@ def init_db():
         )
         # Added later: the employer, for job sites listing many companies
         add_column_if_missing(conn, "found_jobs", "employer", "TEXT NOT NULL DEFAULT ''")
+        # Added later: minimum years of experience, when the site says
+        add_column_if_missing(conn, "found_jobs", "min_years", "INTEGER")
 
         # Small key -> value store for settings (e.g. your search preferences)
         conn.execute(
@@ -683,6 +685,7 @@ def row_to_found_job(row):
         # and say which site it came from.
         "company": row["employer"] or row["company_name"],
         "via": row["company_name"] if row["employer"] else "",
+        "minYears": row["min_years"],
         "title": row["title"],
         "location": row["location"],
         "postedDate": row["posted_date"],
@@ -711,13 +714,14 @@ def save_found_jobs(company_id, jobs, score_fn):
         for job in jobs:
             score, reasons = score_fn(job)
             values = (job["title"], job["location"], job["postedDate"], job["url"],
-                      job["description"], job.get("employer", ""), score,
-                      json.dumps(reasons), timestamp)
+                      job["description"], job.get("employer", ""), job.get("minYears"),
+                      score, json.dumps(reasons), timestamp)
             cursor = conn.execute(
                 """
                 UPDATE found_jobs
                    SET title = ?, location = ?, posted_date = ?, url = ?, description = ?,
-                       employer = ?, score = ?, reasons = ?, last_seen = ?, still_listed = 1
+                       employer = ?, min_years = ?, score = ?, reasons = ?, last_seen = ?,
+                       still_listed = 1
                  WHERE company_id = ? AND external_id = ?
                 """,
                 values + (company_id, job["externalId"]),
@@ -726,9 +730,9 @@ def save_found_jobs(company_id, jobs, score_fn):
                 conn.execute(
                     """
                     INSERT INTO found_jobs (title, location, posted_date, url, description,
-                                            employer, score, reasons, last_seen, first_seen,
-                                            company_id, external_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                            employer, min_years, score, reasons, last_seen,
+                                            first_seen, company_id, external_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     values + (timestamp, company_id, job["externalId"]),
                 )
@@ -773,9 +777,12 @@ def set_found_job_state(found_id, state, tracker_job_id=None):
 def rescore_found_jobs(score_fn):
     """Recalculate every score, e.g. after you change your keywords."""
     with connect() as conn:
-        rows = conn.execute("SELECT id, title, location, description FROM found_jobs").fetchall()
+        rows = conn.execute("SELECT id, title, location, description, min_years "
+                            "FROM found_jobs").fetchall()
         for row in rows:
-            score, reasons = score_fn(dict(row))
+            job = dict(row)
+            job["minYears"] = job.pop("min_years")
+            score, reasons = score_fn(job)
             conn.execute("UPDATE found_jobs SET score = ?, reasons = ? WHERE id = ?",
                          (score, json.dumps(reasons), row["id"]))
 

@@ -39,16 +39,27 @@ DEFAULT_PREFERENCES = {
     ],
     # Might need more experience than you have: small penalty (TITLE)
     "stretchKeywords": [
-        "manager", "senior", "lead", "principal", "specialist",
+        "senior", "lead", "specialist",
     ],
-    # Clearly too senior or not for you: big penalty (TITLE)
+    # Not for you at all: these jobs are HIDDEN (TITLE)
     "excludeKeywords": [
-        "senior manager", "head", "director", "vice president", "avp",
-        "svp", "evp", "chief", "intern", "chargeman", "chargemen",
+        "intern", "interns", "internship", "internships",
+        "chargeman", "chargemen",
         # different fields from yours
         "legal", "telemarketing", "cybersecurity", "software engineer",
     ],
+    # Senior titles. When a job doesn't say how many years it needs, these
+    # titles usually mean 4+ years, so the job is HIDDEN. ("Assistant
+    # Manager" is not counted as Manager.)
+    "seniorTitles": [
+        "manager", "senior manager", "head", "director", "vice president",
+        "vp", "avp", "svp", "evp", "chief", "principal",
+    ],
 }
+
+# Jobs asking for MORE than this many years of experience are hidden.
+# You have about 2 years, so up to 3 is still worth a try.
+DEFAULT_MAX_YEARS = 3
 
 # Places that are clearly outside the Klang Valley
 FAR_AWAY = [
@@ -69,12 +80,72 @@ def contains(text, phrase):
     return re.search(r"\b" + re.escape(phrase.lower()) + r"\b", text) is not None
 
 
+# "minimum 5 years", "at least 4 years", "3+ years", "2-5 years",
+# "5 years of experience", "five (5) years"
+YEARS_PATTERN = re.compile(
+    r"(?:(?:minimum|min\.?|at least|over|more than)\s+(?:of\s+)?)?"
+    r"(?:[a-z]+\s*\()?(\d{1,2})\)?\s*(?:\+|plus)?\s*"
+    r"(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|yrs?)\b",
+    re.IGNORECASE)
+
+
+def years_required(text):
+    """The minimum years of experience a job description asks for, or None.
+
+    Only counts numbers followed closely by "experience", so "50 years of
+    history" or "a 2-year contract" are ignored. If several are mentioned,
+    the smallest is used, so a job is never hidden by mistake.
+    """
+    found = []
+    for match in YEARS_PATTERN.finditer(text or ""):
+        after = text[match.end():match.end() + 60].lower()
+        before = text[max(0, match.start() - 40):match.start()].lower()
+        if "experience" in after or "experience" in before:
+            years = int(match.group(1))
+            if 0 < years <= 20:
+                found.append(years)
+    return min(found) if found else None
+
+
+def hide_reason(job, preferences):
+    """Why a job should be hidden (or None). Hidden jobs score 0."""
+    title = (job.get("title") or "").lower()
+
+    excluded = [k for k in preferences["excludeKeywords"] if contains(title, k)]
+    if excluded:
+        return "Hidden: not for you (%s)" % ", ".join(excluded)
+
+    max_years = preferences.get("maxYears", DEFAULT_MAX_YEARS)
+    years = job.get("minYears")
+    source = "the job site"
+    if years is None:
+        years = years_required(job.get("description") or "")
+        source = "the description"
+    if years is not None:
+        if years > max_years:
+            return "Hidden: asks for %d+ years of experience (from %s; your limit is %d)" % (
+                years, source, max_years)
+        return None  # years are known and fine: don't guess from the title
+
+    # Years unknown: judge from the title. "Assistant Manager" and
+    # "Assistant Vice President" don't count as their senior versions.
+    plain_title = re.sub(r"\b(assistant|asst\.?)\s+manager\b", "", title)
+    senior = [k for k in preferences.get("seniorTitles", []) if contains(plain_title, k)]
+    if senior:
+        return "Hidden: title suggests 4+ years of experience (%s)" % ", ".join(senior)
+    return None
+
+
 def score_job(job, preferences):
     """Return (score, reasons) for one job.
 
-    job: {"title", "location", "description", ...}
-    preferences: lists like DEFAULT_PREFERENCES
+    job: {"title", "location", "description", "minYears", ...}
+    preferences: lists like DEFAULT_PREFERENCES, plus "maxYears"
     """
+    hidden = hide_reason(job, preferences)
+    if hidden:
+        return 0, [hidden]
+
     title = (job.get("title") or "").lower()
     location = (job.get("location") or "").lower()
     description = (job.get("description") or "").lower()
@@ -120,15 +191,20 @@ def score_job(job, preferences):
         reasons.append("+10 location not specific (%s), check it"
                        % (job.get("location") or "not given"))
 
-    # 5. Too senior / not suitable
-    excluded = [k for k in preferences["excludeKeywords"] if contains(title, k)]
-    if excluded:
-        score -= 40
-        reasons.append("-40 probably not suitable: %s" % ", ".join(excluded))
-    else:
-        stretch = [k for k in preferences["stretchKeywords"] if contains(title, k)]
-        if stretch:
-            score -= 15
-            reasons.append("-15 may need more experience: %s" % ", ".join(stretch))
+    # 5. Might be a stretch
+    stretch = [k for k in preferences["stretchKeywords"] if contains(title, k)]
+    if stretch:
+        score -= 15
+        reasons.append("-15 may need more experience: %s" % ", ".join(stretch))
 
-    return max(0, min(100, score)), reasons
+    # 6. Experience asked for, when known (and within your limit)
+    years = job.get("minYears")
+    if years is None:
+        years = years_required(job.get("description") or "")
+    if years == 0:
+        reasons.append("+0 no minimum experience asked")
+    elif years is not None:
+        reasons.append("+0 asks for %d+ years of experience: fits" % years)
+
+    # Never 0 for a visible job: 0 means hidden
+    return max(1, min(100, score)), reasons

@@ -264,7 +264,7 @@ def get_preferences():
     # Start from the defaults, then apply anything you've saved. This way
     # a new keyword list added in a later version still has a value.
     saved = db.get_setting("preferences", {})
-    return {**matching.DEFAULT_PREFERENCES, **saved}
+    return {**matching.DEFAULT_PREFERENCES, "maxYears": matching.DEFAULT_MAX_YEARS, **saved}
 
 
 def score(job):
@@ -290,6 +290,13 @@ def write_preferences():
             return error("%s must be a list of words." % key)
         # lower-case, trimmed, no blanks, no duplicates
         cleaned[key] = list(dict.fromkeys(str(w).strip().lower() for w in words if str(w).strip()))
+
+    try:
+        cleaned["maxYears"] = int(data.get("maxYears", matching.DEFAULT_MAX_YEARS))
+    except (TypeError, ValueError):
+        return error("Max years must be a number.")
+    if not 0 <= cleaned["maxYears"] <= 30:
+        return error("Max years must be between 0 and 30.")
 
     db.set_setting("preferences", cleaned)
     db.rescore_found_jobs(score)  # update every score with the new keywords
