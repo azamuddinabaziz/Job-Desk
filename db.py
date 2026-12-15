@@ -317,6 +317,9 @@ def update_job(job_id, job):
         )
         if cursor.rowcount == 0:  # no row had that id
             return None
+        if "description" in job:  # only when the form sent one
+            conn.execute("UPDATE jobs SET description = ? WHERE id = ?",
+                         (job["description"], job_id))
     return get_job(job_id)
 
 

@@ -1757,15 +1757,17 @@ body.paper-page {
   width: min(210mm, calc(100% - 32px)); /* A4 width */
   margin: 32px auto;
   padding: 16mm 18mm;
-  font-family: Calibri, Carlito, "Helvetica Neue", Arial, sans-serif;
+  /* ATS-safe fonts and sizes (from the resume-ats-optimizer skill):
+     Calibri or Arial, body 10-12pt, name 14-16pt */
+  font-family: Calibri, Arial, sans-serif;
   font-size: 10.5pt;
-  line-height: 1.35;
+  line-height: 1.28;
   box-shadow: 0 10px 40px rgba(20, 30, 50, 0.15);
 }
 
 .paper h1 {
   text-align: center;
-  font-size: 18pt;
+  font-size: 16pt;
   margin: 0;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -1773,21 +1775,21 @@ body.paper-page {
 
 .paper-contact {
   text-align: center;
-  margin: 4px 0 10px;
-  font-size: 9.5pt;
+  margin: 3px 0 6px;
+  font-size: 10pt;
 }
 
 .paper-section h2 {
   font-size: 11pt;
   text-transform: uppercase;
   border-bottom: 1px solid #111;
-  padding-bottom: 2px;
-  margin: 12px 0 6px;
+  padding-bottom: 1px;
+  margin: 9px 0 4px;
   letter-spacing: 0.02em;
 }
 
 .paper-section p {
-  margin: 0 0 4px;
+  margin: 0 0 3px;
 }
 
 .paper-row {
@@ -1813,16 +1815,27 @@ body.paper-page {
 }
 
 .paper ul {
-  margin: 2px 0 6px;
+  margin: 1px 0 4px;
   padding-left: 18px;
 }
 
 .paper li {
-  margin-bottom: 2px;
+  margin-bottom: 1px;
+}
+
+/* Justified text, like your own Word resume: the summary, bullets and
+   the skills / education lines line up on both the left and right edge.
+   (Rows with a date on the right, the name and contact line are not
+   justified.) The last line of each paragraph stays left-aligned. */
+.paper-section > p,
+.paper li,
+.paper-small {
+  text-align: justify;
+  hyphens: none;
 }
 
 .paper-small {
-  font-size: 10pt;
+  font-size: 10pt; /* never below 10pt, so ATS and people can read it */
 }
 
 .paper-notes {
@@ -1861,10 +1874,16 @@ body.paper-page {
   margin-top: 20px !important;
 }
 
+/* Letter paragraphs: justified, like the resume */
+.letter .letter-body {
+  text-align: justify;
+  hyphens: none;
+}
+
 @media print {
   @page {
     size: A4;
-    margin: 12mm;
+    margin: 11mm 13mm;
   }
   .no-print {
     display: none !important;
@@ -1877,6 +1896,7 @@ body.paper-page {
     margin: 0;
     padding: 0;
     box-shadow: none;
+    zoom: var(--print-zoom, 1); /* set by resume-view.js to fit one page */
   }
 }
 
@@ -1933,5 +1953,174 @@ body.paper-page {
   .found-actions {
     grid-column: 2;
     flex-direction: row;
+  }
+}
+
+/* ---------- Add job: paste-an-ad box ---------- */
+.ad-box textarea {
+  min-height: 140px;
+}
+
+.ad-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 10px 0 22px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--card-line);
+}
+
+.ad-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ad-note.good {
+  color: var(--good);
+}
+
+.ad-note.warn {
+  color: var(--warn);
+}
+
+/* ---------- Corner notice ("Resume ready · View") ---------- */
+.toast {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: var(--dark);
+  color: #fff;
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(20, 30, 50, 0.25);
+  font-size: 14px;
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast a {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.toast button {
+  background: none;
+  border: 0;
+  color: #c9ccd3;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* ---------- ATS check (below the resume preview) ---------- */
+.ats-title {
+  margin-top: 0;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.ats-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.ats-tile {
+  background: var(--raised);
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ats-tile strong {
+  font-size: 26px;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.ats-tile span {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ats-tile small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.paper-notes h4 {
+  margin: 18px 0 8px;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.ats-list {
+  list-style: none;
+  padding: 0 !important;
+  margin: 0;
+}
+
+.ats-list li {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--card-line);
+}
+
+.ats-icon {
+  flex: 0 0 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ats-found .ats-icon { background: #e3f4ea; color: var(--good); }
+.ats-worded .ats-icon { background: #fdf0dc; color: var(--warn); }
+.ats-gap .ats-icon { background: #fbe4e4; color: var(--danger); }
+
+.ats-skill,
+.ats-detail-strong {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ats-must {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--dark);
+  color: #fff;
+}
+
+.ats-detail {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.ats-warn {
+  color: var(--warn);
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .ats-tiles {
+    grid-template-columns: 1fr;
   }
 }

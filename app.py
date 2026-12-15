@@ -19,7 +19,9 @@ from datetime import date, datetime, timedelta, timezone
 
 from flask import Flask, Response, jsonify, redirect, request, send_from_directory
 
+import ats
 import db
+import jobad
 import mailer
 import matching
 import pdf
@@ -109,6 +111,10 @@ def clean_job(data):
         "notes": str(data.get("notes", "")).strip(),
         "recruiterEmail": str(data.get("recruiterEmail", "")).strip(),
     }
+    # The job description is optional. If the browser didn't send one
+    # (e.g. an older page), we leave the saved one alone.
+    if "description" in data:
+        job["description"] = str(data.get("description") or "").strip()
 
     if not job["company"] or not job["role"]:
         return None, "Company and role are required."
@@ -118,6 +124,8 @@ def clean_job(data):
         return None, "Job link must start with http:// or https://"
     if job["recruiterEmail"] and not mailer.valid_email(job["recruiterEmail"]):
         return None, "Recruiter email doesn't look right (e.g. hr@company.com)."
+    if len(job.get("description", "")) > 30000:
+        return None, "Job description is too long (30,000 characters max)."
     if job["dateApplied"]:
         try:
             date.fromisoformat(job["dateApplied"])  # expects YYYY-MM-DD
@@ -146,7 +154,11 @@ def add_job():
     job, problem = clean_job(request.get_json(silent=True))
     if problem:
         return error(problem)
-    return jsonify(db.create_job(job)), 201  # 201 = "Created"
+    saved = db.create_job(job)
+    # Pasted the job ad? Make its tailored resume straight away.
+    resume, _ = make_auto_resume(saved)
+    saved["resumeId"] = resume["id"] if resume else None
+    return jsonify(saved), 201  # 201 = "Created"
 
 
 @app.put("/api/jobs/<int:job_id>")
@@ -158,6 +170,15 @@ def edit_job(job_id):
     if updated is None:
         return error("Job not found.", 404)
     return jsonify(updated)
+
+
+@app.post("/api/parse-job-ad")
+def parse_job_ad():
+    """Guess company, role, etc. from a pasted job ad (nothing is saved)."""
+    data = request.get_json(silent=True) or {}
+    guesses = jobad.parse_job_ad(str(data.get("text", "")))
+    guesses["maxYears"] = get_preferences().get("maxYears", matching.DEFAULT_MAX_YEARS)
+    return jsonify(guesses)
 
 
 @app.put("/api/jobs/<int:job_id>/description")
@@ -630,9 +651,12 @@ def tailor_check():
     job, problem = job_for_tailoring(data)
     if problem:
         return error(problem)
-    check = tailor.check_cover_reply if data.get("kind") == "cover" else tailor.check_reply
     try:
-        result = check(get_profile(), job["description"], data.get("reply", ""))
+        if data.get("kind") == "cover":
+            result = tailor.check_cover_reply(get_profile(), job["description"], data.get("reply", ""),
+                                              job["company"], job["role"])
+        else:
+            result = tailor.check_reply(get_profile(), job["description"], data.get("reply", ""))
     except ValueError as e:
         return error(str(e))
     return jsonify(result)
@@ -658,7 +682,40 @@ def add_resume():
 
     content = tailor.build_resume(get_profile(), lines)
     checks = {"lines": lines, "gaps": data.get("gaps", []), "matches": data.get("matches", [])}
+    job = db.get_job(int(job_id)) if job_id else None
+    job_text = (job["role"] + "\n" + job["description"]) if job else str(data.get("description", ""))
+    if len(job_text) >= 50:  # the ATS check needs the job ad
+        checks["ats"] = ats.ats_report(content, job_text, attachment_name("Resume"))
     return jsonify(db.create_resume(job_id, title, content, checks)), 201
+
+
+def make_auto_resume(job):
+    """Build and save the free automatic resume for one job.
+    Returns (resume, None) or (None, "why not")."""
+    profile = get_profile()
+    if not profile["roles"]:
+        return None, "Fill in your master profile first (at least one role)."
+    if len(job.get("description", "")) < 50:
+        return None, "This job has no description yet. Paste the job description first."
+    content, checks = tailor.auto_resume(profile, job["company"], job["role"], job["description"])
+    # The ATS check from the resume-ats-optimizer skill (see ats.py)
+    checks["ats"] = ats.ats_report(content, job["role"] + "\n" + job["description"],
+                                   attachment_name("Resume"))
+    title = " · ".join(p for p in (tailor.tidy_company(job["company"]), job["role"]) if p) or "Tailored resume"
+    return db.create_resume(job.get("id"), title, content, checks), None
+
+
+@app.post("/api/resumes/auto")
+def add_auto_resume():
+    """One click: a resume tailored to the job, from your profile's own wording."""
+    data = request.get_json(silent=True) or {}
+    job, problem = job_for_tailoring(data)
+    if problem:
+        return error(problem)
+    resume, problem = make_auto_resume(job)
+    if problem:
+        return error(problem)
+    return jsonify(resume), 201
 
 
 @app.get("/api/resumes/<int:resume_id>")
@@ -704,9 +761,41 @@ def add_cover_letter():
     if problem:
         return error(problem)
     title = str(data.get("title", "")).strip() or "Cover letter"
+    # The greeting names a person only if the job ad does (checked again here)
+    greeting = tailor.greeting_for(str(data.get("greeting", "")).replace("Dear", "", 1).strip(" ,"),
+                                   job["description"])
     content = tailor.build_cover_letter(get_profile(), lines, job["company"], job["role"],
-                                        date.today().strftime("%-d %B %Y"))
-    checks = {"lines": lines, "gaps": data.get("gaps", [])}
+                                        date.today().strftime("%-d %B %Y"), greeting)
+    checks = {"lines": lines, "gaps": data.get("gaps", []),
+              "alternativeOpenings": data.get("alternativeOpenings") or [],
+              "talkingPoints": data.get("talkingPoints") or []}
+    add_cover_ats(checks, content, job)
+    return jsonify(db.create_cover_letter(job["id"], title, content, checks)), 201
+
+
+def add_cover_ats(checks, content, job):
+    """Your prompt's 'ATS and relevance summary', calculated (see ats.py)."""
+    if len(job.get("description") or "") >= 50:
+        checks["ats"] = ats.cover_report(content, job["role"] + "\n" + job["description"],
+                                         profile_as_text(get_profile()))
+
+
+@app.post("/api/cover-letters/auto")
+def add_auto_cover_letter():
+    """One click: a free, honest draft built from your profile's own sentences."""
+    data = request.get_json(silent=True) or {}
+    job, problem = job_for_tailoring(data)
+    if problem:
+        return error(problem)
+    profile = get_profile()
+    if not profile["roles"]:
+        return error("Fill in your master profile first (at least one role).")
+    if len(job["description"]) < 50:
+        return error("This job has no description yet. Paste the job description first.")
+    content, checks = tailor.auto_cover_letter(profile, job["company"], job["role"],
+                                               job["description"], date.today().strftime("%-d %B %Y"))
+    add_cover_ats(checks, content, job)
+    title = " · ".join(p for p in (tailor.tidy_company(job["company"]), "Cover letter (draft)") if p)
     return jsonify(db.create_cover_letter(job["id"], title, content, checks)), 201
 
 
@@ -758,10 +847,21 @@ def file_part(text):
     return re.sub(r"[^A-Za-z0-9]+", "_", text or "").strip("_")
 
 
-def attachment_name(kind, job_id):
-    """e.g. Ahmad_Ali_Resume_CIMB.pdf"""
-    job = db.get_job(job_id) if job_id else None
-    parts = [file_part(get_profile().get("name")), kind, file_part(job["company"]) if job else ""]
+def short_name(full_name):
+    """FirstName_LastName for file names, as the ATS skill recommends.
+    Malaysian names: the part before bin / binti / a/l / a/p,
+    e.g. 'Muhamad Azamuddin bin Ab Aziz' -> 'Muhamad Azamuddin'."""
+    words = (full_name or "").split()
+    for i, word in enumerate(words):
+        if i > 0 and word.lower() in ("bin", "binti", "bt", "b.", "a/l", "a/p"):
+            return " ".join(words[:i])
+    return " ".join(words)
+
+
+def attachment_name(kind, job_id=None):
+    """e.g. Ahmad_Ali_Resume.pdf: the plain FirstName_LastName_Resume.pdf
+    file name the ATS skill recommends (recruiters see the company already)."""
+    parts = [file_part(short_name(get_profile().get("name"))), kind]
     return "_".join(p for p in parts if p) + ".pdf"
 
 
@@ -1026,11 +1126,14 @@ def batch_prepare():
                 item["resume"] = {"id": resume["id"], "counts": resume_check["counts"]}
                 item["gaps"] = resume_check["gaps"]
                 if any(l["include"] for l in letter_check["lines"]):
+                    letter_content = tailor.build_cover_letter(
+                        profile, letter_check["lines"], job["company"], job["role"],
+                        today.strftime("%-d %B %Y"), letter_check["greeting"])
+                    letter_checks = {"lines": letter_check["lines"], "gaps": letter_check["gaps"]}
+                    add_cover_ats(letter_checks, letter_content, job)
                     letter = db.create_cover_letter(
                         job["id"], "%s · Cover letter · %s" % (job["company"], label),
-                        tailor.build_cover_letter(profile, letter_check["lines"], job["company"],
-                                                  job["role"], today.strftime("%-d %B %Y")),
-                        {"lines": letter_check["lines"], "gaps": letter_check["gaps"]})
+                        letter_content, letter_checks)
                     item["coverLetter"] = {"id": letter["id"], "counts": letter_check["counts"]}
                 else:
                     item["coverLetter"] = None

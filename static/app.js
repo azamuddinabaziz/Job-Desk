@@ -23,6 +23,9 @@ const dateInput = document.getElementById("date-applied");
 const statusInput = document.getElementById("status");
 const notesInput = document.getElementById("notes");
 const recruiterInput = document.getElementById("recruiter-email");
+const descriptionInput = document.getElementById("description");
+const adNote = document.getElementById("ad-note");
+const AD_NOTE_DEFAULT = "Fills only empty fields. Check them before saving.";
 
 const filterButtons = document.querySelectorAll("#filter button");
 const formCard = document.getElementById("job-form-card"); // a pop-up <dialog>
@@ -229,12 +232,15 @@ form.addEventListener("submit", async function (event) {
     status: statusInput.value,
     notes: notesInput.value.trim(),
     recruiterEmail: recruiterInput.value.trim(),
+    description: descriptionInput.value.trim(),
   };
 
   submitButton.disabled = true; // prevent double-clicks while saving
   try {
     if (editingId === null) {
-      await api("POST", "/api/jobs", jobData);             // ADD
+      const added = await api("POST", "/api/jobs", jobData); // ADD
+      // The server made a tailored resume from the pasted job ad
+      if (added.resumeId) showResumeReady(added);
     } else {
       await api("PUT", "/api/jobs/" + editingId, jobData); // EDIT
     }
@@ -261,6 +267,7 @@ function startEditing(id) {
   statusInput.value = job.status;
   notesInput.value = job.notes || "";
   recruiterInput.value = job.recruiterEmail || "";
+  descriptionInput.value = job.description || "";
 
   formTitle.textContent = "Edit job";
   submitButton.textContent = "Save changes";
@@ -271,14 +278,95 @@ function startEditing(id) {
 // The form is a pop-up: it opens for "+ Add job" or "Edit"
 function openForm() {
   if (!formCard.open) formCard.showModal();
-  companyInput.focus();
+  // New job: start in the paste box. Editing: start at the company.
+  (editingId === null ? descriptionInput : companyInput).focus();
 }
+
+
+// A small notice in the corner: "Resume ready · View"
+function showResumeReady(job) {
+  let toast = document.getElementById("toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "toast";
+    toast.className = "toast";
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = "";
+  const text = document.createElement("span");
+  text.textContent = "Tailored resume ready for " + job.company + ".";
+  const link = document.createElement("a");
+  link.href = "/resume/view/" + job.resumeId;
+  link.textContent = "View ›";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "✕";
+  close.setAttribute("aria-label", "Close");
+  close.addEventListener("click", function () { toast.hidden = true; });
+  toast.append(text, link, close);
+  toast.hidden = false;
+  clearTimeout(showResumeReady.timer);
+  showResumeReady.timer = setTimeout(function () { toast.hidden = true; }, 15000);
+}
+
+
+// ---------- 5b. Fill in the form from a pasted job ad ----------
+// The server guesses company, role, etc. from the text. We only fill
+// fields that are still EMPTY, so nothing you typed is overwritten.
+
+function showAdNote(text, tone) {
+  adNote.textContent = text;
+  adNote.className = "ad-note" + (tone ? " " + tone : "");
+}
+
+document.getElementById("fill-from-ad").addEventListener("click", async function () {
+  const text = descriptionInput.value.trim();
+  if (text.length < 20) {
+    showAdNote("Paste the job ad first.", "warn");
+    descriptionInput.focus();
+    return;
+  }
+  try {
+    const guess = await api("POST", "/api/parse-job-ad", { text: text });
+    const filled = [];
+    function fill(input, value, name) {
+      if (value && !input.value.trim()) {
+        input.value = value;
+        filled.push(name);
+      }
+    }
+    fill(companyInput, guess.company, "company");
+    fill(roleInput, guess.role, "role");
+    fill(linkInput, guess.link, "link");
+    fill(recruiterInput, guess.recruiterEmail, "recruiter email");
+    if (guess.location && !/location:/i.test(notesInput.value)) {
+      notesInput.value = ("Location: " + guess.location + "\n" + notesInput.value).trim();
+      filled.push("location (in notes)");
+    }
+
+    let message = filled.length ? "Filled: " + filled.join(", ") + ". Please check them."
+                                : "Couldn't find anything new to fill. Type the fields in.";
+    let tone = filled.length ? "good" : "warn";
+    if (guess.minYears !== null && guess.minYears !== undefined) {
+      if (guess.minYears > guess.maxYears) {
+        message += " ⚠ Asks for " + guess.minYears + "+ years of experience (your limit is " + guess.maxYears + ").";
+        tone = "warn";
+      } else {
+        message += " Asks for " + guess.minYears + "+ years: fits.";
+      }
+    }
+    showAdNote(message, tone);
+  } catch (error) {
+    showAdNote(error.message, "warn");
+  }
+});
 
 function resetForm() {
   form.reset();
   editingId = null;
   formTitle.textContent = "Add a job";
   submitButton.textContent = "Add job";
+  showAdNote(AD_NOTE_DEFAULT, "");
   if (formCard.open) formCard.close();
   setTodayAsDefaultDate();
 }

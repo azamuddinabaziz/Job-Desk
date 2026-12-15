@@ -1,6 +1,9 @@
 /* =========================================================
    Job Desk - resume tailor page
-   1. Choose a job (from the tracker, or paste one)
+   Resume: choose a job -> "Make resume" -> done (free, instant, uses
+   your profile's own wording, nothing invented).
+   Cover letter (or a reworded resume, if you want):
+   1. Choose a job (from your applications, or paste one)
    2. Server builds a strict prompt -> you copy it into Claude
    3. You paste Claude's reply -> server fact-checks every line
    4. You review, untick anything you don't want, and save
@@ -30,8 +33,20 @@ const SECTION_NAMES = {
 
 const kindButtons = document.querySelectorAll("#kind-switch button");
 
+// Resume mode: "Make resume" is the main button; the copy-paste route
+// only shows after "Prefer Claude to reword it?" is clicked.
+let rewording = false;
+
 function showKind() {
   kindButtons.forEach(function (b) { b.classList.toggle("on", b.dataset.kind === kind); });
+  const autoResume = kind === "resume" && !rewording;
+  $("make-resume").hidden = kind !== "resume";
+  $("make-prompt").hidden = autoResume;
+  $("make-prompt").className = kind === "resume" ? "btn" : "btn btn-primary";
+  $("make-prompt").textContent = kind === "cover" ? "Write with Claude" : "Create prompt";
+  $("make-cover").hidden = kind !== "cover";
+  $("cover-note").hidden = kind !== "cover";
+  $("auto-note").hidden = kind !== "resume" || rewording;
   $("matches-box").hidden = kind === "cover";
   $("save-resume").textContent = "Save and preview";
   // Switching starts over from step 1
@@ -41,8 +56,44 @@ function showKind() {
 kindButtons.forEach(function (button) {
   button.addEventListener("click", function () {
     kind = button.dataset.kind;
+    rewording = false;
     showKind();
   });
+});
+
+$("show-reword").addEventListener("click", function () {
+  rewording = true;
+  showKind();
+});
+
+// One click: make the resume and open it
+document.getElementById("make-resume").addEventListener("click", async function () {
+  const button = this;
+  button.disabled = true;
+  $("making-note").hidden = false;
+  try {
+    const resume = await api("POST", "/api/resumes/auto", jobPayload());
+    location.href = "/resume/view/" + resume.id;
+  } catch (error) {
+    alert(error.message);
+    button.disabled = false;
+    $("making-note").hidden = true;
+  }
+});
+
+// Cover letter: free instant draft, then open it
+document.getElementById("make-cover").addEventListener("click", async function () {
+  const button = this;
+  button.disabled = true;
+  $("making-note").hidden = false;
+  try {
+    const letter = await api("POST", "/api/cover-letters/auto", jobPayload());
+    location.href = "/cover-letter/view/" + letter.id;
+  } catch (error) {
+    alert(error.message);
+    button.disabled = false;
+    $("making-note").hidden = true;
+  }
 });
 
 function $(id) {
@@ -237,6 +288,9 @@ $("save-resume").addEventListener("click", async function () {
       payload.title = $("resume-title").value;
       payload.lines = lastCheck.lines;
       payload.gaps = lastCheck.gaps;
+      payload.greeting = lastCheck.greeting;
+      payload.alternativeOpenings = lastCheck.alternativeOpenings;
+      payload.talkingPoints = lastCheck.talkingPoints;
       const saved = await api("POST", "/api/cover-letters", payload);
       location.href = "/cover-letter/view/" + saved.id;
       return;
@@ -275,7 +329,7 @@ async function fillSaved(list, apiUrl, viewUrl) {
     const link = makeEl("a", "", saved.title);
     link.href = viewUrl + saved.id;
     item.appendChild(link);
-    item.appendChild(makeEl("span", "wait", saved.createdAt.slice(0, 10)));
+    item.appendChild(makeEl("span", "item-detail", saved.createdAt.slice(0, 10)));
     const remove = makeEl("button", "btn btn-small btn-danger", "Delete");
     remove.type = "button";
     remove.addEventListener("click", async function () {

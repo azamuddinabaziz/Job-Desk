@@ -55,8 +55,18 @@
       </div>
 
       <div class="form-buttons">
+        <!-- Resume: one click, free, uses your profile's own wording -->
+        <button type="button" class="btn btn-primary" id="make-resume">Make resume</button>
+        <!-- Cover letter: a free instant draft from your profile's own sentences -->
+        <button type="button" class="btn" id="make-cover">Instant draft</button>
+        <!-- Cover letter (and optional resume rewording): copy-paste with Claude chat -->
         <button type="button" class="btn btn-primary" id="make-prompt">Create prompt</button>
+        <span class="saved-note" id="making-note" hidden>Making…</span>
       </div>
+      <p class="manual-note" id="auto-note">Uses your profile's own wording: summary, every bullet and skill, with the ones this job wants first.
+        <button type="button" class="btn-link" id="show-reword">Prefer Claude to reword it? Use copy-paste ›</button></p>
+      <p class="manual-note" id="cover-note" hidden><strong>Instant draft</strong>: free, one click, built from your profile's own sentences (plain, but nothing invented).
+        <strong>Write with Claude</strong>: your master cover letter prompt, filled in for you. Paste it into Claude, paste the reply back, and every sentence is fact-checked before you save.</p>
     </section>
 
     <!-- ===== Step 2 ===== -->

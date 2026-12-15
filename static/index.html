@@ -154,6 +154,16 @@
     <h2 id="form-title">Add a job</h2>
   </div>
     <form id="job-form">
+      <!-- Paste the whole ad first: it can fill in the fields below -->
+      <label class="ad-box">
+        Job description
+        <textarea id="description" rows="7" placeholder="Paste the full job ad from JobStreet, LinkedIn, Indeed…"></textarea>
+      </label>
+      <div class="ad-actions">
+        <button type="button" class="btn btn-small" id="fill-from-ad">Fill in from ad</button>
+        <span class="ad-note" id="ad-note">Fills only empty fields. Check them before saving.</span>
+      </div>
+
       <div class="form-grid">
         <label>
           Company
