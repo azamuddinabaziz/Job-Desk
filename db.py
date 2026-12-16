@@ -487,6 +487,14 @@ def create_resume(job_id, title, content, checks):
     return get_resume(new_id)
 
 
+def update_resume(resume_id, content, checks):
+    """Save your own edits to a resume (the page you edit like a document)."""
+    with connect() as conn:
+        changed = conn.execute("UPDATE resumes SET content = ?, checks = ? WHERE id = ?",
+                               (json.dumps(content), json.dumps(checks), resume_id)).rowcount
+    return get_resume(resume_id) if changed else None
+
+
 def delete_resume(resume_id):
     with connect() as conn:
         return conn.execute("DELETE FROM resumes WHERE id = ?", (resume_id,)).rowcount > 0

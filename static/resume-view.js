@@ -6,12 +6,23 @@
    ========================================================= */
 
 const paper = document.getElementById("paper");
+let current = null; // the resume as last saved
 
 function add(parent, tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
   parent.appendChild(element);
+  return element;
+}
+
+// Mark a piece of the page as editable, and remember where it goes in
+// the resume when saving: e.g. "summary", "roles.0.title", "roles.0.bullets"
+function editable(element, kind, path) {
+  element.contentEditable = "true";
+  element.spellcheck = true;
+  element.dataset.kind = kind;   // text / list / school / skill / contact
+  element.dataset.path = path;
   return element;
 }
 
@@ -23,76 +34,195 @@ function section(title) {
 }
 
 // Bold left text + plain right text on one line (e.g. company | dates)
-function lineWithRight(parent, left, right, className) {
+function lineWithRight(parent, left, right, className, leftPath, rightPath) {
   const row = add(parent, "div", "paper-row " + (className || ""));
-  add(row, "span", "", left);
-  add(row, "span", "", right);
+  editable(add(row, "span", "", left), "text", leftPath);
+  editable(add(row, "span", "", right), "text", rightPath);
   return row;
 }
 
-function bullets(parent, items) {
-  if (!items.length) return;
+function bullets(parent, items, path) {
   const list = add(parent, "ul");
-  items.forEach(function (text) { add(list, "li", "", text); });
+  (items.length ? items : [""]).forEach(function (text) { add(list, "li", "", text); });
+  editable(list, "list", path); // Enter = new bullet, like a document
+}
+
+function contactLine(header) {
+  return header.contactLine || [header.location, header.phone, header.email, header.linkedin]
+    .filter(Boolean).join("  |  ");
 }
 
 function render(resume) {
+  current = resume;
   const c = resume.content;
   document.title = resume.title + " · Job Desk";
   paper.innerHTML = "";
 
-  add(paper, "h1", "", c.header.name);
-  const contact = [c.header.location, c.header.phone, c.header.email, c.header.linkedin]
-    .filter(Boolean).join("  |  ");
-  add(paper, "p", "paper-contact", contact);
+  editable(add(paper, "h1", "", c.header.name), "text", "header.name");
+  editable(add(paper, "p", "paper-contact", contactLine(c.header)), "contact", "header.contactLine");
 
   if (c.summary) {
-    add(section("Professional Summary"), "p", "", c.summary);
+    editable(add(section("Professional Summary"), "p", "", c.summary), "text", "summary");
   }
 
-  const roles = c.roles.filter(function (r) { return r.bullets.length; });
-  if (roles.length) {
+  if (c.roles.some(function (r) { return r.bullets.length; })) {
     const box = section("Professional Experience");
     let lastCompany = null;
-    roles.forEach(function (role) {
+    c.roles.forEach(function (role, i) {
+      if (!role.bullets.length) return; // roles with no bullets aren't shown
       // Several roles at the same company share one company line
       if (role.company !== lastCompany) {
-        lineWithRight(box, role.company, role.location, "paper-company");
+        lineWithRight(box, role.company, role.location, "paper-company",
+          "roles." + i + ".company", "roles." + i + ".location");
         lastCompany = role.company;
       }
-      lineWithRight(box, role.title, role.dates, "paper-title");
-      bullets(box, role.bullets);
+      lineWithRight(box, role.title, role.dates, "paper-title",
+        "roles." + i + ".title", "roles." + i + ".dates");
+      bullets(box, role.bullets, "roles." + i + ".bullets");
     });
   }
 
   if (c.education.length) {
     const box = section("Education");
-    c.education.forEach(function (edu) {
-      lineWithRight(box, edu.qualification, edu.dates, "paper-title");
-      add(box, "p", "paper-small", [edu.school].concat(edu.details).join("  |  "));
+    c.education.forEach(function (edu, i) {
+      lineWithRight(box, edu.qualification, edu.dates, "paper-title",
+        "education." + i + ".qualification", "education." + i + ".dates");
+      editable(add(box, "p", "paper-small", [edu.school].concat(edu.details).join("  |  ")),
+        "school", "education." + i);
     });
   }
 
   if (c.projects.length) {
     const box = section("Projects");
-    c.projects.forEach(function (project) {
-      add(box, "p", "paper-title", project.name);
-      bullets(box, project.bullets);
+    c.projects.forEach(function (project, i) {
+      editable(add(box, "p", "paper-title", project.name), "text", "projects." + i + ".name");
+      bullets(box, project.bullets, "projects." + i + ".bullets");
     });
   }
 
   if (c.skills.length) {
     const box = section("Skills");
-    c.skills.forEach(function (group) {
+    c.skills.forEach(function (group, i) {
       const p = add(box, "p", "paper-small");
       add(p, "strong", "", group.category + ": ");
       p.appendChild(document.createTextNode(group.items.join(", ")));
+      editable(p, "skill", "skills." + i);
     });
   }
 
   fitToOnePage();            // measure first, so the notes know the page count
   renderNotes(resume.checks);
 }
+
+// ---------- Editing, like a document ----------
+
+function oneLine(text) {
+  return (text || "").replace(/\s+/g, " ").trim();
+}
+
+// Set a value at a path like "roles.0.bullets" inside an object
+function setPath(object, path, value) {
+  const keys = path.split(".");
+  let target = object;
+  keys.slice(0, -1).forEach(function (k) { target = target[k]; });
+  target[keys[keys.length - 1]] = value;
+}
+
+// Read the page back into the resume's shape
+function collect() {
+  const c = JSON.parse(JSON.stringify(current.content));
+  const companies = {}; // a shared company line applies to every role under it
+  paper.querySelectorAll("[data-path]").forEach(function (el) {
+    const path = el.dataset.path;
+    const kind = el.dataset.kind;
+    if (kind === "list") {
+      const items = el.querySelectorAll("li").length
+        ? Array.prototype.map.call(el.querySelectorAll("li"), function (li) { return oneLine(li.innerText); })
+        : el.innerText.split("\n").map(oneLine);
+      setPath(c, path, items.filter(Boolean));
+    } else if (kind === "school") {
+      const parts = el.innerText.split("|").map(oneLine).filter(Boolean);
+      setPath(c, path + ".school", parts[0] || "");
+      setPath(c, path + ".details", parts.slice(1));
+    } else if (kind === "skill") {
+      const text = oneLine(el.innerText);
+      const colon = text.indexOf(":");
+      setPath(c, path + ".category", colon > -1 ? text.slice(0, colon).trim() : "Skills");
+      setPath(c, path + ".items", (colon > -1 ? text.slice(colon + 1) : text)
+        .split(/,(?![^()]*\))/).map(oneLine).filter(Boolean));
+    } else if (kind === "contact") {
+      const text = oneLine(el.innerText);
+      if (text !== oneLine(contactLine(current.content.header))) c.header.contactLine = text;
+    } else {
+      setPath(c, path, oneLine(el.innerText));
+      if (/^roles\.\d+\.company$/.test(path)) companies[path.split(".")[1]] = oneLine(el.innerText);
+    }
+  });
+  // Roles that shared a company line take its (edited) name
+  let lastShown = null;
+  current.content.roles.forEach(function (role, i) {
+    if (i in companies) lastShown = companies[i];
+    else if (lastShown !== null && role.company === current.content.roles[i - 1].company) c.roles[i].company = lastShown;
+  });
+  return c;
+}
+
+let saveTimer = null;
+const editStatus = document.getElementById("edit-status");
+
+function showStatus(text) {
+  editStatus.textContent = text;
+}
+
+async function save() {
+  clearTimeout(saveTimer);
+  showStatus("Saving…");
+  try {
+    const saved = await api("PUT", "/api/resumes/" + current.id, { content: collect() });
+    current = saved;
+    fitToOnePage();
+    renderNotes(saved.checks);
+    showStatus("Saved ✓");
+  } catch (error) {
+    showStatus("Not saved: " + error.message);
+  }
+}
+
+// Save a moment after you stop typing (and when you click away)
+paper.addEventListener("input", function () {
+  showStatus("Editing…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 1200);
+});
+paper.addEventListener("focusout", function () {
+  if (saveTimer) save();
+});
+
+// Paste as plain text, so no outside fonts or colours sneak in
+paper.addEventListener("paste", function (event) {
+  event.preventDefault();
+  const text = (event.clipboardData || window.clipboardData).getData("text/plain");
+  document.execCommand("insertText", false, text);
+});
+
+// Enter in a one-line field (name, titles, summary) just leaves the field
+paper.addEventListener("keydown", function (event) {
+  const el = event.target.closest && event.target.closest("[data-kind]");
+  if (event.key === "Enter" && el && el.dataset.kind !== "list") {
+    event.preventDefault();
+    el.blur();
+  }
+});
+
+document.getElementById("restore").addEventListener("click", async function () {
+  if (!confirm("Undo all your edits and go back to the generated resume?")) return;
+  try {
+    render(await api("PUT", "/api/resumes/" + current.id, { restore: true }));
+    showStatus("Restored");
+  } catch (error) {
+    alert(error.message);
+  }
+});
 
 // If the resume is a little too long for one A4 page, shrink it just
 // enough when printing / saving the PDF. Never below 96%, so the body
@@ -127,6 +257,11 @@ function renderNotes(checks) {
   const notes = document.getElementById("notes");
   notes.innerHTML = "";
   checks = checks || {};
+  document.getElementById("restore").hidden = !checks.edited;
+  if (checks.edited) {
+    add(notes, "p", "ats-warn", "You've edited this resume yourself. Job Desk doesn't fact-check " +
+      "your own edits, so keep every line true. The ATS check below is for the edited version.");
+  }
   if (checks.ats) {
     renderAts(notes, checks.ats, checks.auto);
     return;
@@ -230,6 +365,12 @@ document.getElementById("copy-text").addEventListener("click", async function ()
 async function start() {
   const id = location.pathname.split("/").pop(); // "/resume/view/7" -> "7"
   document.getElementById("download-pdf").href = "/api/resumes/" + id + ".pdf";
+  document.getElementById("download-pdf").addEventListener("click", async function (event) {
+    if (!saveTimer) return;
+    event.preventDefault();      // save your last change first
+    await save();
+    location.href = this.href;
+  });
   try {
     render(await api("GET", "/api/resumes/" + id));
   } catch (error) {

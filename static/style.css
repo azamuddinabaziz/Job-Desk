@@ -2124,3 +2124,33 @@ body.paper-page {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ---------- Editing the resume like a document ---------- */
+.paper [contenteditable="true"] {
+  outline: none;
+  border-radius: 3px;
+  transition: background 0.15s;
+}
+
+.paper [contenteditable="true"]:hover {
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.paper [contenteditable="true"]:focus {
+  background: rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+}
+
+.edit-status {
+  font-size: 13px;
+  color: var(--soft);
+  margin-right: 6px;
+}
+
+@media print {
+  .paper [contenteditable="true"] {
+    background: none !important;
+    box-shadow: none !important;
+  }
+}

@@ -726,6 +726,65 @@ def get_resume(resume_id):
     return jsonify(resume)
 
 
+def clean_resume_content(data):
+    """Your edited resume, kept to the same shape (plain text only)."""
+    def text(value, limit=2000):
+        return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+
+    def lines(values, limit=40):
+        return [t for t in (text(v) for v in (values if isinstance(values, list) else [])) if t][:limit]
+
+    def items(key):
+        value = data.get(key)
+        return [v for v in value if isinstance(v, dict)][:30] if isinstance(value, list) else []
+
+    header = data.get("header") if isinstance(data.get("header"), dict) else {}
+    content = {
+        "header": {k: text(header.get(k), 300)
+                   for k in ("name", "location", "phone", "email", "linkedin", "contactLine")},
+        "summary": text(data.get("summary"), 3000),
+        "roles": [{"title": text(r.get("title"), 300), "company": text(r.get("company"), 300),
+                   "location": text(r.get("location"), 300), "dates": text(r.get("dates"), 100),
+                   "bullets": lines(r.get("bullets"))} for r in items("roles")],
+        "education": [{"qualification": text(e.get("qualification"), 300),
+                       "school": text(e.get("school"), 300), "dates": text(e.get("dates"), 100),
+                       "details": lines(e.get("details"))} for e in items("education")],
+        "projects": [{"name": text(p.get("name"), 300), "bullets": lines(p.get("bullets"))}
+                     for p in items("projects")],
+        "skills": [{"category": text(s.get("category"), 200), "items": lines(s.get("items"), 60)}
+                   for s in items("skills")],
+    }
+    if not content["header"]["contactLine"]:
+        del content["header"]["contactLine"]
+    return content
+
+
+@app.put("/api/resumes/<int:resume_id>")
+def edit_resume(resume_id):
+    """Save your direct edits, then run the ATS check again on the new text."""
+    resume = db.get_resume(resume_id)
+    if resume is None:
+        return error("Resume not found.", 404)
+    data = request.get_json(silent=True) or {}
+    checks = resume["checks"]
+    if data.get("restore"):
+        if "original" not in checks:
+            return error("This resume hasn't been edited.")
+        content = checks.pop("original")
+        checks.pop("edited", None)
+    else:
+        if not isinstance(data.get("content"), dict):
+            return error("Nothing to save.")
+        content = clean_resume_content(data["content"])
+        checks.setdefault("original", resume["content"])  # so you can undo all edits
+        checks["edited"] = True
+    job = db.get_job(resume["jobId"]) if resume["jobId"] else None
+    if job and len(job.get("description") or "") >= 50:
+        checks["ats"] = ats.ats_report(content, job["role"] + "\n" + job["description"],
+                                       attachment_name("Resume"))
+    return jsonify(db.update_resume(resume_id, content, checks))
+
+
 @app.delete("/api/resumes/<int:resume_id>")
 def remove_resume(resume_id):
     if not db.delete_resume(resume_id):
